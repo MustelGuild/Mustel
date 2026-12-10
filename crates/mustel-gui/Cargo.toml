@@ -19,7 +19,7 @@ mustel-core = { path = "../mustel-core", version = "1.3.0" }
 # `clipboard` **não** é opcional na prática: sem ele o `egui-winit` não liga a área de transferência
 # e Ctrl+V/Ctrl+C (e o `copy_text` do botão "Copy path") ficam inertes. `system_fonts` e os backends
 # `x11`/`wayland` vêm junto para o binário não ficar pior que o padrão do eframe no Linux.
-eframe = { version = "0.37", default-features = false, features = [
+eframe = { version = "0.38", default-features = false, features = [
     "glow",
     "default_fonts",
     "clipboard",

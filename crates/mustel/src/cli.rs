@@ -39,11 +39,38 @@ pub enum TopCommand {
     Settings(SettingsArgs),
     /// Open the graphical interface.
     Gui(GuiArgs),
+    /// Run or test the read-only MCP server for AI agents.
+    Mcp(McpArgs),
 }
 
 /// Argumentos de `mustel gui`.
 #[derive(Debug, Args)]
 pub struct GuiArgs {}
+
+/// Argumentos do grupo `mcp`.
+#[derive(Debug, Args)]
+pub struct McpArgs {
+    /// Subcomando de `mcp`.
+    #[command(subcommand)]
+    pub command: McpCommand,
+}
+
+/// Subcomandos de `mustel mcp`.
+#[derive(Debug, Subcommand)]
+pub enum McpCommand {
+    /// Start the read-only MCP server over stdio.
+    Serve,
+    /// Validate MCP credentials and PostgreSQL read-only role privileges.
+    Test(McpTestArgs),
+}
+
+/// Argumentos de `mustel mcp test`.
+#[derive(Debug, Args)]
+pub struct McpTestArgs {
+    /// Optional server name (tests all MCP-enabled servers when omitted).
+    #[arg(value_name = "server")]
+    pub server: Option<String>,
+}
 
 // ---------------------------------------------------------------------------------------------
 // query
@@ -492,6 +519,22 @@ pub struct DbServersAddArgs {
     #[arg(short = 'U', long = "username", value_name = "username")]
     pub username: Option<String>,
 
+    /// Read-only PostgreSQL username used by the MCP server.
+    #[arg(long = "mcp-username", value_name = "username")]
+    pub mcp_username: Option<String>,
+
+    /// Read-only password for the MCP user, stored in the `mustel.mcp` keyring service.
+    #[arg(long = "mcp-password", value_name = "password")]
+    pub mcp_password: Option<String>,
+
+    /// Read the MCP user password from a line on stdin.
+    #[arg(
+        long = "mcp-password-stdin",
+        conflicts_with = "mcp_password",
+        conflicts_with = "password_stdin"
+    )]
+    pub mcp_password_stdin: bool,
+
     /// Database password, stored in the system keyring.
     #[arg(short = 'W', long = "password", value_name = "password")]
     pub password: Option<String>,
@@ -555,6 +598,10 @@ pub struct DbServersSetPasswordArgs {
     /// Read the password from a line on stdin.
     #[arg(long = "password-stdin", conflicts_with = "password")]
     pub password_stdin: bool,
+
+    /// Store the password for the server's read-only MCP user (`mustel.mcp` keyring service).
+    #[arg(long = "mcp")]
+    pub mcp: bool,
 }
 
 impl MustelCli {
@@ -613,8 +660,8 @@ impl MustelCli {
                     Some((Area::Settings, op, target))
                 }
             },
-            // A janela registra o próprio ciclo (`app.start`/`app.stop`).
-            TopCommand::Gui(_) => None,
+            // A janela registra o próprio ciclo (`app.start`/`app.stop`) e o MCP usa stdio.
+            TopCommand::Gui(_) | TopCommand::Mcp(_) => None,
         }
     }
 }

@@ -26,6 +26,10 @@
       "host": "prod-db.company.com",
       "port": 5432,
       "username": "readonly",
+      // Optional: read-only PostgreSQL user that enables this server in `mustel mcp serve`.
+      // Its password lives in the system keyring (service `mustel.mcp`), set via
+      // `mustel settings db-servers set-password prod --mcp` or in the GUI.
+      "mcpUsername": "mustel_ro",
       "fetchAllDatabases": true,
       "excludePatterns": ["template*", "postgres"],
       "sslMode": "Require",

@@ -352,6 +352,9 @@ pub struct ServerConfigEntry {
     pub port: u16,
     /// Usuário da conexão.
     pub username: String,
+    /// Usuário PostgreSQL somente leitura usado pelo servidor MCP (`None` = servidor fora do MCP).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mcp_username: Option<String>,
     /// Bancos específicos usados quando `fetchAllDatabases` é falso.
     pub databases: Vec<String>,
     /// Descobre todos os bancos do servidor automaticamente.
@@ -373,6 +376,7 @@ impl Default for ServerConfigEntry {
             host: String::new(),
             port: 5432,
             username: String::new(),
+            mcp_username: None,
             databases: Vec::new(),
             fetch_all_databases: false,
             exclude_patterns: DEFAULT_EXCLUDE_PATTERNS
@@ -407,6 +411,12 @@ impl ServerConfigEntry {
                 .map(|pattern| (*pattern).to_string())
                 .collect();
         }
+        self.mcp_username = self
+            .mcp_username
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
     }
 }
 
@@ -468,6 +478,37 @@ mod tests {
         assert_eq!(server.timeout, 30);
         assert_eq!(server.max_parallelism, 4);
         assert_eq!(server.exclude_patterns, vec!["template*", "postgres"]);
+    }
+
+    #[test]
+    fn mcp_username_is_omitted_when_none_and_round_trips_when_set() {
+        let default = ServerConfigEntry {
+            name: "dev".to_string(),
+            ..ServerConfigEntry::default()
+        };
+        let json = serde_json::to_string(&default).expect("serializes");
+        assert!(!json.contains("mcpUsername"), "{json}");
+
+        let legacy: ServerConfigEntry =
+            serde_json::from_str(r#"{"name":"dev","host":"localhost"}"#).expect("deserializes");
+        assert_eq!(legacy.mcp_username, None);
+
+        let with_mcp = ServerConfigEntry {
+            name: "prod".to_string(),
+            mcp_username: Some("mustel_ro".to_string()),
+            ..ServerConfigEntry::default()
+        };
+        let json = serde_json::to_string(&with_mcp).expect("serializes");
+        assert!(json.contains("\"mcpUsername\":\"mustel_ro\""), "{json}");
+        let parsed: ServerConfigEntry = serde_json::from_str(&json).expect("deserializes");
+        assert_eq!(parsed.mcp_username.as_deref(), Some("mustel_ro"));
+
+        let mut blank = ServerConfigEntry {
+            mcp_username: Some("   ".to_string()),
+            ..ServerConfigEntry::default()
+        };
+        blank.apply_defaults();
+        assert_eq!(blank.mcp_username, None);
     }
 
     #[test]

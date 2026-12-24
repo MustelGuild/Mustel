@@ -25,9 +25,10 @@ repositório falam pt-BR.
 | `MustelPlans/` | planos de implementação **em andamento** (consolidados em `docs/` ao concluir) |
 | `docs/` | documentação do Mustel em quatro quadrantes (Diátaxis) e o manifesto `contrato-de-interface.md` |
 
-Escopo do produto: grupos **`query`**, **`database`** e **`settings`**, mais a GUI em egui. O código
-.NET do produto anterior foi **removido** do repositório em 2026-10-22; o comportamento dele sobrevive
-como contrato em `fixtures/baseline/` e em `docs/contrato-de-interface.md`.
+Escopo do produto: grupos **`query`**, **`database`** e **`settings`**, mais a GUI em egui e o servidor
+MCP somente leitura (**`mcp`**). O código .NET do produto anterior foi **removido** do repositório
+em 2026-10-22; o comportamento dele sobrevive como contrato em `fixtures/baseline/` e em
+`docs/contrato-de-interface.md`.
 
 ## Stack
 
@@ -53,6 +54,7 @@ crates/
 ├── mustel-core/     lib: config, credentials, postgres, pgpass, casos de uso, eventos (sem UI)
 ├── mustel/          bin `mustel`: clap, UI de terminal, comandos finos
 ├── mustel-gui/      lib egui usada pelo subcomando `gui`
+├── mustel-mcp/      lib adaptadora MCP stdio somente leitura (`rmcp`) usada pelo subcomando `mcp`
 └── mustel-testkit/  fixtures do baseline + comparação de contrato (bins de captura/diagnóstico)
 legacy/              (removido em 2026-10-22; recuperável pelo histórico do Git)
 installer/           mustel.iss, mustel.ico, publish-installer.ps1, wine-test/ (teste local)

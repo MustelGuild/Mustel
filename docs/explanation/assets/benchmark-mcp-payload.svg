@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="472" viewBox="0 0 920 472" role="img" aria-label="Consumo de contexto (~tokens) — Formato MCP vs psql">
+  <title>Consumo de contexto (~tokens) — Formato MCP vs psql</title>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12.5px; fill: #475569; }
+    .panel-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+    .group-label { font-size: 12.5px; font-weight: 600; fill: #0f172a; }
+    .bar-label { font-size: 11.5px; fill: #475569; }
+    .val-label { font-size: 11.5px; font-weight: 600; fill: #0f172a; }
+    .tick-label { font-size: 10.5px; fill: #475569; }
+    .legend-label { font-size: 11.5px; fill: #475569; }
+    .badge-text { font-size: 10.5px; font-weight: 700; fill: #115e59; }
+  </style>
+  <rect x="0.5" y="0.5" width="919" height="471" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="28" y="36" class="title">Consumo de contexto (~tokens) — Formato MCP vs psql</text>
+  <text x="28" y="56" class="subtitle">Menor é melhor · estimativa bytes / 4 · payload content[0].text no MCP</text>
+  <rect x="28" y="72" width="12" height="12" rx="3" fill="#0f766e"/>
+  <text x="46" y="82" class="legend-label">Mustel MCP (compacto com tipos nativos)</text>
+  <rect x="321" y="72" width="12" height="12" rx="3" fill="#475569"/>
+  <text x="339" y="82" class="legend-label">psql (CSV / ASCII / \d)</text>
+  <rect x="510" y="72" width="12" height="12" rx="3" fill="#d97706"/>
+  <text x="528" y="82" class="legend-label">psql JSON de objetos (verboso)</text>
+  <rect x="28" y="100" width="864" height="188" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="124" class="panel-title">A · C2: 100 linhas de orders (escala 0–3.000 tokens)</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="269" text-anchor="middle" class="tick-label">0</text>
+  <line x1="319.5" y1="138" x2="319.5" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="319.5" y="269" text-anchor="middle" class="tick-label">500</text>
+  <line x1="385.0" y1="138" x2="385.0" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="385.0" y="269" text-anchor="middle" class="tick-label">1.000</text>
+  <line x1="450.5" y1="138" x2="450.5" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.5" y="269" text-anchor="middle" class="tick-label">1.500</text>
+  <line x1="516.0" y1="138" x2="516.0" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="516.0" y="269" text-anchor="middle" class="tick-label">2.000</text>
+  <line x1="581.5" y1="138" x2="581.5" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="581.5" y="269" text-anchor="middle" class="tick-label">2.500</text>
+  <line x1="647.0" y1="138" x2="647.0" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="647.0" y="269" text-anchor="middle" class="tick-label">3.000 tok</text>
+  <line x1="254" y1="138" x2="254" y2="254" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="154" class="group-label">Comparação de formatos de saída tabular</text>
+  <text x="244" y="173" text-anchor="end" class="bar-label">psql --csv</text>
+  <rect x="254" y="160" width="153.0" height="18" rx="3" fill="#475569"/>
+  <text x="415.0" y="173" class="val-label">1.168 tok (4.673 B)</text>
+  <text x="244" y="197" text-anchor="end" class="bar-label">Mustel MCP (JSON tabular)</text>
+  <rect x="254" y="184" width="173.7" height="18" rx="3" fill="#0f766e"/>
+  <text x="435.7" y="197" class="val-label">1.326 tok (5.302 B)</text>
+  <rect x="562.7" y="184.0" width="122" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="570.7" y="196.5" class="badge-text">-50,6% vs json_agg</text>
+  <text x="244" y="221" text-anchor="end" class="bar-label">psql ASCII (tabela padrão)</text>
+  <rect x="254" y="208" width="227.7" height="18" rx="3" fill="#475569"/>
+  <text x="489.7" y="221" class="val-label">1.738 tok (6.950 B)</text>
+  <text x="244" y="245" text-anchor="end" class="bar-label">psql json_agg (objetos)</text>
+  <rect x="254" y="232" width="351.5" height="18" rx="3" fill="#d97706"/>
+  <text x="613.5" y="245" class="val-label">2.683 tok (10.733 B)</text>
+  <rect x="28" y="306" width="864" height="140" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="330" class="panel-title">B · C3: Schema de 2 tabelas — public.orders e billing.invoices (escala 0–700 tokens)</text>
+  <line x1="254.0" y1="344" x2="254.0" y2="412" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="427" text-anchor="middle" class="tick-label">0</text>
+  <line x1="332.6" y1="344" x2="332.6" y2="412" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="332.6" y="427" text-anchor="middle" class="tick-label">140</text>
+  <line x1="411.2" y1="344" x2="411.2" y2="412" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="411.2" y="427" text-anchor="middle" class="tick-label">280</text>
+  <line x1="489.8" y1="344" x2="489.8" y2="412" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="489.8" y="427" text-anchor="middle" class="tick-label">420</text>
+  <line x1="568.4" y1="344" x2="568.4" y2="412" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="568.4" y="427" text-anchor="middle" class="tick-label">560</text>
+  <line x1="647.0" y1="344" x2="647.0" y2="412" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="647.0" y="427" text-anchor="middle" class="tick-label">700 tok</text>
+  <line x1="254" y1="344" x2="254" y2="412" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="360" class="group-label">Descoberta de colunas, PKs, NOT NULL e FKs</text>
+  <text x="244" y="379" text-anchor="end" class="bar-label">Mustel MCP (get_schema)</text>
+  <rect x="254" y="366" width="58.4" height="18" rx="3" fill="#0f766e"/>
+  <text x="320.4" y="379" class="val-label">104 tok (414 B)</text>
+  <rect x="423.4" y="366.0" width="116" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="431.4" y="378.5" class="badge-text">5,6× menos tokens</text>
+  <text x="244" y="403" text-anchor="end" class="bar-label">psql \d</text>
+  <rect x="254" y="390" width="325.6" height="18" rx="3" fill="#475569"/>
+  <text x="587.6" y="403" class="val-label">580 tok (2.322 B)</text>
+</svg>

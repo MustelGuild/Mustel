@@ -112,10 +112,29 @@ pub(crate) fn entry_for(
         JobResult::PasswordSaved(name) => {
             Entry::new(Area::Connections, "password.save", Status::Ok).with_target(name)
         }
+        JobResult::McpPasswordSaved(name) => {
+            Entry::new(Area::Connections, "mcp.password.save", Status::Ok).with_target(name)
+        }
         JobResult::Tested { server, outcome } => {
             let mut entry = Entry::new(
                 Area::Connections,
                 "connection.test",
+                if outcome.is_ok() {
+                    Status::Ok
+                } else {
+                    Status::Error
+                },
+            )
+            .with_target(server);
+            if let Err(error) = outcome {
+                entry = entry.with_error(error);
+            }
+            entry
+        }
+        JobResult::McpTested { server, outcome } => {
+            let mut entry = Entry::new(
+                Area::Connections,
+                "mcp.test",
                 if outcome.is_ok() {
                     Status::Ok
                 } else {

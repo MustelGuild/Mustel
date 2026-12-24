@@ -170,6 +170,22 @@ const UNIT_COVERED: &[(&str, &str)] = &[
         "--password-stdin",
         "crates/mustel/tests/cli_tree.rs::password_stdin_is_accepted_and_conflicts_with_password",
     ),
+    (
+        "--mcp-username",
+        "crates/mustel/tests/cli_tree.rs::db_servers_mcp_flags_are_exposed_and_validate_conflicts",
+    ),
+    (
+        "--mcp-password",
+        "crates/mustel/tests/cli_tree.rs::db_servers_mcp_flags_are_exposed_and_validate_conflicts",
+    ),
+    (
+        "--mcp-password-stdin",
+        "crates/mustel/tests/cli_tree.rs::db_servers_mcp_flags_are_exposed_and_validate_conflicts",
+    ),
+    (
+        "--mcp",
+        "crates/mustel/tests/cli_tree.rs::db_servers_mcp_flags_are_exposed_and_validate_conflicts",
+    ),
 ];
 
 /// Flags longas que aparecem em um texto de ajuda.

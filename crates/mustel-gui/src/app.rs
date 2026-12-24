@@ -785,6 +785,14 @@ impl App {
                     let _ = results.send(result);
                 });
             }
+            Request::SetMcpPassword { name, password } => {
+                let results = self.results.clone();
+                self.spawn("set mcp password", ctx, move |_token| async move {
+                    let result =
+                        with_store(|store| actions::save_mcp_password(store, &name, &password));
+                    let _ = results.send(result);
+                });
+            }
             Request::TestConnection(server) => {
                 let name = server.name.clone();
                 let results = self.results.clone();
@@ -816,6 +824,65 @@ impl App {
                         Err(error) => Err(error.to_string()),
                     };
                     let _ = results.send(JobResult::Tested {
+                        server: name,
+                        outcome,
+                    });
+                });
+            }
+            Request::TestMcpConnection(server) => {
+                let name = server.name.clone();
+                let results = self.results.clone();
+                if let Some(running) = &self.running {
+                    let _ = results.send(JobResult::McpTested {
+                        server: name,
+                        outcome: Err(format!("Already running: {}.", running.label)),
+                    });
+                    ctx.request_repaint();
+                    return;
+                }
+                let password = match mustel_core::usecases::connection::stored_mcp_password(&name) {
+                    Ok(Some(password)) => password,
+                    Ok(None) => {
+                        let _ = results.send(JobResult::McpTested {
+                            server: name.clone(),
+                            outcome: Err(format!(
+                                "No MCP password stored for '{name}'. Use `mustel settings db-servers set-password {name} --mcp`."
+                            )),
+                        });
+                        return;
+                    }
+                    Err(error) => {
+                        let _ = results.send(JobResult::McpTested {
+                            server: name,
+                            outcome: Err(error.to_string()),
+                        });
+                        return;
+                    }
+                };
+                self.status = format!("Testing MCP read-only role for {name}...");
+                self.spawn("test mcp connection", ctx, move |_token| async move {
+                    let database = if server.fetch_all_databases {
+                        Some("postgres")
+                    } else {
+                        server
+                            .databases
+                            .first()
+                            .map(String::as_str)
+                            .or(Some("postgres"))
+                    };
+                    let outcome = async {
+                        let settings = mustel_core::usecases::connection::for_mcp(
+                            &server,
+                            &password,
+                            database,
+                            std::time::Duration::from_secs(30),
+                        )?;
+                        let client = mustel_core::postgres::client::connect(&settings).await?;
+                        mustel_core::postgres::read_only_check::verify(&client).await
+                    }
+                    .await
+                    .map_err(|error| error.to_string());
+                    let _ = results.send(JobResult::McpTested {
                         server: name,
                         outcome,
                     });
@@ -1564,9 +1631,12 @@ impl App {
                 JobResult::Saved(name) => format!("Server '{name}' saved."),
                 JobResult::Removed(name) => format!("Server '{name}' removed."),
                 JobResult::PasswordSaved(name) => format!("Password saved for '{name}'."),
+                JobResult::McpPasswordSaved(name) => format!("MCP password saved for '{name}'."),
                 // O resultado de um `Test` é do botão (spinner → check/X) e, na falha, do balão;
                 // a barra não repete a lista de bases, a resposta da IA nem o motivo.
-                JobResult::Tested { .. } | JobResult::AiTested { .. } => "Ready.".to_string(),
+                JobResult::Tested { .. }
+                | JobResult::McpTested { .. }
+                | JobResult::AiTested { .. } => "Ready.".to_string(),
                 JobResult::QueryDone { total_rows, .. } => {
                     // A contagem final é recado de ação concluída; a barra volta ao repouso.
                     format!("Query finished: {total_rows} row(s).")
@@ -1690,13 +1760,44 @@ impl App {
                 _ => {}
             }
 
-            // Um `Save` com senha encadeia o pedido de guardar no cofre, na mesma ordem do CLI.
-            if matches!(result, JobResult::Saved(_))
-                && let Some(password) = self.servers.take_pending_password()
-                && let JobResult::Saved(name) = &result
-            {
-                let name = name.clone();
-                self.dispatch(Request::SetPassword { name, password }, &self.ctx.clone());
+            // Um `Save` com senha(s) encadeia os pedidos no cofre em sequência (o runtime roda um
+            // job de usuário por vez): senha principal -> senha MCP -> recarregar cadastro.
+            let mut chained = false;
+            match &result {
+                JobResult::Saved(name) => {
+                    if let Some(password) = self.servers.take_pending_password() {
+                        chained = true;
+                        self.dispatch(
+                            Request::SetPassword {
+                                name: name.clone(),
+                                password,
+                            },
+                            &self.ctx.clone(),
+                        );
+                    } else if let Some(password) = self.servers.take_pending_mcp_password() {
+                        chained = true;
+                        self.dispatch(
+                            Request::SetMcpPassword {
+                                name: name.clone(),
+                                password,
+                            },
+                            &self.ctx.clone(),
+                        );
+                    }
+                }
+                JobResult::PasswordSaved(name) => {
+                    if let Some(password) = self.servers.take_pending_mcp_password() {
+                        chained = true;
+                        self.dispatch(
+                            Request::SetMcpPassword {
+                                name: name.clone(),
+                                password,
+                            },
+                            &self.ctx.clone(),
+                        );
+                    }
+                }
+                _ => {}
             }
 
             // Senha nova (ou servidor removido): a descoberta daquele servidor está velha.
@@ -1712,11 +1813,16 @@ impl App {
                 self.schemas.forget_server(name);
             }
 
-            // Cadastro mudou: recarrega a lista para refletir o disco.
-            if matches!(
-                result,
-                JobResult::Saved(_) | JobResult::Removed(_) | JobResult::PasswordSaved(_)
-            ) {
+            // Cadastro mudou: recarrega a lista para refletir o disco quando não há senha pendente.
+            if !chained
+                && matches!(
+                    result,
+                    JobResult::Saved(_)
+                        | JobResult::Removed(_)
+                        | JobResult::PasswordSaved(_)
+                        | JobResult::McpPasswordSaved(_)
+                )
+            {
                 self.dispatch(Request::ReloadServers, &self.ctx.clone());
             }
         }
@@ -2068,6 +2174,17 @@ fn toast_for(result: &JobResult) -> Option<(crate::toast::Kind, String)> {
             // usuário em outra aba.
             format!("{server}: {error}"),
         )),
+        JobResult::McpTested {
+            server,
+            outcome: Ok(role),
+        } => Some((
+            Kind::Success,
+            format!("{server}: MCP read-only role '{role}' verified."),
+        )),
+        JobResult::McpTested {
+            server,
+            outcome: Err(error),
+        } => Some((Kind::Error, format!("{server} (MCP): {error}"))),
         JobResult::AiTested {
             profile,
             result: Err(error),

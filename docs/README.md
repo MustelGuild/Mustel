@@ -44,6 +44,8 @@ só é a origem da maior parte da documentação ruim.
 | | | [Log de atividade](reference/activity-log.md) | [Por que o log é assim](explanation/log-e-privacidade.md) |
 | | [Atualizar o Mustel](how-to/atualizar.md) | [Atualização](reference/updates.md) | [Por que a atualização é assim](explanation/atualizacao.md) |
 | | [Instalar no Windows](how-to/instalar-no-windows.md) | [Instalador do Windows](reference/instalador-windows.md) | |
+| | [Usar o servidor MCP com agentes](how-to/usar-mcp-com-agentes.md) | [Servidor MCP](reference/mcp.md) | [Por que o MCP é assim](explanation/mcp.md) |
+| | | | [Benchmark: MCP vs psql](explanation/benchmark-mcp.md) |
 | | | | [Auditoria de segurança (2026-11-08)](explanation/auditoria-de-seguranca.md) |
 
 ## A bússola

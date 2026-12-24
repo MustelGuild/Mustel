@@ -13,6 +13,9 @@ use std::sync::Mutex;
 /// Serviço usado no cofre do sistema (o "usuário" do segredo é o nome do servidor).
 pub const SERVICE_NAME: &str = "mustel";
 
+/// Serviço usado no cofre do sistema para as credenciais somente leitura do servidor MCP.
+pub const MCP_SERVICE_NAME: &str = "mustel.mcp";
+
 /// Erros do cofre de credenciais.
 #[derive(Debug, thiserror::Error)]
 pub enum CredentialError {
@@ -62,6 +65,11 @@ impl SystemKeyring {
         Self {
             service: SERVICE_NAME.to_string(),
         }
+    }
+
+    /// Cria o store dedicado às credenciais somente leitura do servidor MCP (`mustel.mcp`).
+    pub fn mcp() -> Self {
+        Self::with_service(MCP_SERVICE_NAME)
     }
 
     /// Cria o store com um nome de serviço diferente (usado em teste).
@@ -182,6 +190,8 @@ mod tests {
     fn service_name_is_stable() {
         assert_eq!(SERVICE_NAME, "mustel");
         assert_eq!(SystemKeyring::new().service(), SERVICE_NAME);
+        assert_eq!(MCP_SERVICE_NAME, "mustel.mcp");
+        assert_eq!(SystemKeyring::mcp().service(), MCP_SERVICE_NAME);
     }
 
     /// Round-trip contra o cofre real do sistema.

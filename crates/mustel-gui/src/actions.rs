@@ -50,6 +50,14 @@ pub fn save_password(store: &ConfigStore, name: &str, password: &str) -> JobResu
     }
 }
 
+/// Guarda a senha somente leitura do MCP para um servidor no serviço `mustel.mcp`.
+pub fn save_mcp_password(store: &ConfigStore, name: &str, password: &str) -> JobResult {
+    match db_servers::set_mcp_password(store, name, password) {
+        Ok(()) => JobResult::McpPasswordSaved(name.to_string()),
+        Err(error) => JobResult::Failed(error.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

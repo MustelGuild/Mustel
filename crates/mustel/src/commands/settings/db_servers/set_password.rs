@@ -47,7 +47,12 @@ pub fn run(args: DbServersSetPasswordArgs) -> Result<i32, CoreError> {
         None => prompts::password("Password: ")?,
     };
 
-    db_servers::set_password(&store, &name, &password)?;
-    println!("Password saved securely for '{name}'.");
+    if args.mcp {
+        db_servers::set_mcp_password(&store, &name, &password)?;
+        println!("MCP password saved securely for '{name}'.");
+    } else {
+        db_servers::set_password(&store, &name, &password)?;
+        println!("Password saved securely for '{name}'.");
+    }
     Ok(0)
 }

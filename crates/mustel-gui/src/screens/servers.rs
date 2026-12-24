@@ -21,6 +21,10 @@ struct Form {
     exclude_patterns: String,
     /// Senha a guardar junto (opcional).
     password: String,
+    /// Usuário PostgreSQL somente leitura usado pelo MCP (opcional).
+    mcp_username: String,
+    /// Senha do usuário MCP a guardar no serviço `mustel.mcp` (opcional).
+    mcp_password: String,
     /// De qual servidor os valores foram copiados (só informativo, para o combo mostrar a origem).
     template: Option<String>,
 }
@@ -34,6 +38,8 @@ impl Form {
             databases: String::new(),
             exclude_patterns: "template*,postgres".to_string(),
             password: String::new(),
+            mcp_username: String::new(),
+            mcp_password: String::new(),
             template: None,
         }
     }
@@ -46,6 +52,8 @@ impl Form {
             databases: server.databases.join(", "),
             exclude_patterns: server.exclude_patterns.join(","),
             password: String::new(),
+            mcp_username: server.mcp_username.clone().unwrap_or_default(),
+            mcp_password: String::new(),
             template: None,
         }
     }
@@ -64,6 +72,7 @@ impl Form {
         self.draft.host = server.host.clone();
         self.draft.port = server.port;
         self.draft.username = server.username.clone();
+        self.draft.mcp_username = server.mcp_username.clone();
         self.draft.databases = server.databases.clone();
         self.draft.fetch_all_databases = server.fetch_all_databases;
         self.draft.exclude_patterns = server.exclude_patterns.clone();
@@ -73,12 +82,19 @@ impl Form {
 
         self.databases = server.databases.join(", ");
         self.exclude_patterns = server.exclude_patterns.join(",");
+        self.mcp_username = server.mcp_username.clone().unwrap_or_default();
+        self.mcp_password.clear();
         self.template = Some(server.name.clone());
     }
 
     /// O servidor como o núcleo espera, já com as listas convertidas.
     fn to_entry(&self) -> ServerConfigEntry {
+        let mcp_username = {
+            let trimmed = self.mcp_username.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_string())
+        };
         ServerConfigEntry {
+            mcp_username,
             databases: split(&self.databases),
             exclude_patterns: split(&self.exclude_patterns),
             ..self.draft.clone()
@@ -133,8 +149,14 @@ pub struct State {
     /// O botão mostra check ou X por alguns segundos e volta a `Test` — é o retorno visual do
     /// teste, no lugar do texto com as bases encontradas.
     tested: Vec<(String, bool, std::time::Instant)>,
+    /// Servidores com o `Test MCP` (preflight somente leitura) em andamento.
+    testing_mcp: Vec<String>,
+    /// Último resultado do `Test MCP` por servidor: (servidor, deu certo?, quando chegou).
+    last_mcp_test: Vec<(String, bool, std::time::Instant)>,
     /// Senha a guardar depois que o servidor for gravado (o `Save` manda os dois pedidos).
     pending_password: Option<String>,
+    /// Senha MCP a guardar depois que o servidor for gravado.
+    pending_mcp_password: Option<String>,
     /// Qual cadastro a aba está mostrando.
     context: Context,
     /// O cadastro de seletores (a segunda sub-aba).
@@ -219,6 +241,11 @@ impl State {
                 self.message = Some(format!("Password saved for '{name}'."));
                 self.error = None;
             }
+            JobResult::McpPasswordSaved(name) => {
+                self.form = None;
+                self.message = Some(format!("MCP password saved for '{name}'."));
+                self.error = None;
+            }
             JobResult::Tested { server, outcome } => {
                 self.testing.retain(|name| name != server);
                 self.tested.retain(|(name, _, _)| name != server);
@@ -227,6 +254,16 @@ impl State {
                 // O resultado é do **cartão** (check ou X); o motivo da falha vai para o toast, e
                 // a área principal não repete o texto vermelho. Nada de listar as bases aqui
                 // (era o texto antigo).
+                self.error = None;
+            }
+            JobResult::McpTested { server, outcome } => {
+                self.testing_mcp.retain(|name| name != server);
+                self.last_mcp_test.retain(|(name, _, _)| name != server);
+                self.last_mcp_test.push((
+                    server.clone(),
+                    outcome.is_ok(),
+                    std::time::Instant::now(),
+                ));
                 self.error = None;
             }
             JobResult::Failed(error) => {
@@ -238,6 +275,11 @@ impl State {
     /// A senha que ficou esperando o servidor ser gravado, se houver.
     pub fn take_pending_password(&mut self) -> Option<String> {
         self.pending_password.take()
+    }
+
+    /// A senha MCP que ficou esperando o servidor ser gravado, se houver.
+    pub fn take_pending_mcp_password(&mut self) -> Option<String> {
+        self.pending_mcp_password.take()
     }
 
     /// A **sidebar**: a lista do cadastro (é ela que escolhe o servidor a editar).
@@ -297,6 +339,8 @@ impl State {
         let servers = self.servers.clone();
         // Resultados antigos saem de cena sozinhos: o botão volta a ser `Test`.
         self.tested
+            .retain(|(_, _, at)| at.elapsed() < crate::test_button::FEEDBACK);
+        self.last_mcp_test
             .retain(|(_, _, at)| at.elapsed() < crate::test_button::FEEDBACK);
         // A lista ocupa a altura restante da sidebar: é o conteúdo principal dela.
         egui::ScrollArea::vertical()
@@ -376,6 +420,52 @@ impl State {
                                 }
                             }
                         });
+                        if server
+                            .mcp_username
+                            .as_deref()
+                            .is_some_and(|user| !user.trim().is_empty())
+                        {
+                            ui.horizontal(|ui| {
+                                let mcp_width = crate::test_button::width(ui, "Test MCP");
+                                let mcp_running =
+                                    self.testing_mcp.iter().any(|name| name == &server.name);
+                                let mcp_feedback = self
+                                    .last_mcp_test
+                                    .iter()
+                                    .find(|(name, _, _)| name == &server.name)
+                                    .map(|(_, ok, at)| (*ok, *at));
+                                let mcp_phase = if mcp_running {
+                                    crate::test_button::Phase::Running
+                                } else if let Some((ok, at)) = mcp_feedback
+                                    && at.elapsed() < crate::test_button::FEEDBACK
+                                {
+                                    ui.ctx().request_repaint_after(
+                                        crate::test_button::FEEDBACK - at.elapsed(),
+                                    );
+                                    crate::test_button::Phase::Done { ok }
+                                } else {
+                                    crate::test_button::Phase::Idle
+                                };
+                                let mcp_hover = match mcp_phase {
+                                    crate::test_button::Phase::Done { ok: true } => {
+                                        "MCP read-only check passed"
+                                    }
+                                    crate::test_button::Phase::Done { ok: false } => {
+                                        "MCP read-only check failed"
+                                    }
+                                    _ => "Validate MCP read-only role",
+                                };
+                                if crate::test_button::show(
+                                    ui, "Test MCP", mcp_width, 0.0, mcp_phase,
+                                )
+                                .on_hover_text(mcp_hover)
+                                .clicked()
+                                {
+                                    self.testing_mcp.push(server.name.clone());
+                                    request = Some(Request::TestMcpConnection(server.clone()));
+                                }
+                            });
+                        }
                     });
                 }
             });
@@ -515,6 +605,21 @@ impl State {
                             .hint_text(if editing { "unchanged" } else { "optional" }),
                     );
                     ui.end_row();
+
+                    ui.label("MCP read-only user");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut form.mcp_username)
+                            .hint_text("optional (enables MCP)"),
+                    );
+                    ui.end_row();
+
+                    ui.label("MCP password (keyring)");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut form.mcp_password)
+                            .password(true)
+                            .hint_text(if editing { "unchanged" } else { "optional" }),
+                    );
+                    ui.end_row();
                 });
 
             ui.horizontal(|ui| {
@@ -527,6 +632,9 @@ impl State {
                         // A senha vai junto: guardar depois de salvar exigiria saber que o save deu
                         // certo, e o `App` já encadeia os dois pedidos nessa ordem.
                         self.pending_password = Some(form.password.clone());
+                    }
+                    if !form.mcp_password.is_empty() {
+                        self.pending_mcp_password = Some(form.mcp_password.clone());
                     }
                 }
                 if ui.button("Cancel").clicked() {
@@ -564,6 +672,7 @@ mod tests {
             host: "db.interno".to_string(),
             port: 5544,
             username: "leitor".to_string(),
+            mcp_username: Some("mustel_ro".to_string()),
             databases: vec!["a".to_string(), "b".to_string()],
             fetch_all_databases: true,
             exclude_patterns: vec!["template*".to_string(), "postgres".to_string()],
@@ -574,15 +683,18 @@ mod tests {
 
         let mut form = Form::new();
         form.draft.name = "novo".to_string();
+        form.mcp_password = "nao-deve-ficar".to_string();
         form.copy_from(&template);
 
         assert_eq!(form.draft.name, "novo", "o nome é do servidor novo");
         assert!(form.password.is_empty(), "senha não é copiada");
+        assert!(form.mcp_password.is_empty(), "senha MCP não é copiada");
 
         let entry = form.to_entry();
         assert_eq!(entry.host, "db.interno");
         assert_eq!(entry.port, 5544);
         assert_eq!(entry.username, "leitor");
+        assert_eq!(entry.mcp_username.as_deref(), Some("mustel_ro"));
         assert_eq!(entry.databases, vec!["a".to_string(), "b".to_string()]);
         assert!(entry.fetch_all_databases);
         assert_eq!(
@@ -644,6 +756,7 @@ mod tests {
         let server = ServerConfigEntry {
             name: "dev".to_string(),
             host: "localhost".to_string(),
+            mcp_username: Some("mustel_ro".to_string()),
             databases: vec!["a".to_string(), "b".to_string()],
             exclude_patterns: vec!["x*".to_string()],
             ..ServerConfigEntry::default()
@@ -654,7 +767,14 @@ mod tests {
         assert_eq!(form.original.as_deref(), Some("dev"));
         assert_eq!(form.databases, "a, b");
         assert_eq!(form.exclude_patterns, "x*");
+        assert_eq!(form.mcp_username, "mustel_ro");
+        assert!(form.mcp_password.is_empty());
         assert_eq!(form.to_entry().name, "dev");
+        assert_eq!(form.to_entry().mcp_username.as_deref(), Some("mustel_ro"));
+
+        let mut cleared = form;
+        cleared.mcp_username = "   ".to_string();
+        assert_eq!(cleared.to_entry().mcp_username, None);
     }
 
     /// O rótulo do segmento traz a contagem, e `•` só quando aquele lado tem rascunho.

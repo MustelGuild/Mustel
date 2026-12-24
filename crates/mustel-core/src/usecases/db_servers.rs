@@ -38,6 +38,22 @@ pub fn list(store: &ConfigStore) -> Result<Vec<ServerConfigEntry>, CoreError> {
 /// servidor sem usuário definido. A **porta** não é checada aqui: quem tem o valor cru da flag (e
 /// portanto pode dizer qual número foi recusado) é o frontend, que já entrega a entrada num `u16`.
 pub fn add(store: &ConfigStore, server: &ServerConfigEntry) -> Result<(), CoreError> {
+    validate_server_fields(server)?;
+
+    if store.get_server(&server.name)?.is_some() {
+        return Err(CoreError::InvalidState(format!(
+            "Server '{}' already exists. Use a different name or remove the existing one first.",
+            server.name
+        )));
+    }
+
+    store.add_or_update_server(server)?;
+
+    Ok(())
+}
+
+/// Valida os campos comuns de cadastro/edição de servidor (`sslMode`, host, usuário e usuário MCP).
+fn validate_server_fields(server: &ServerConfigEntry) -> Result<(), CoreError> {
     validate_ssl_mode(server)?;
 
     if !is_valid_host(&server.host) {
@@ -52,15 +68,14 @@ pub fn add(store: &ConfigStore, server: &ServerConfigEntry) -> Result<(), CoreEr
             server.username
         )));
     }
-
-    if store.get_server(&server.name)?.is_some() {
-        return Err(CoreError::InvalidState(format!(
-            "Server '{}' already exists. Use a different name or remove the existing one first.",
-            server.name
+    if let Some(mcp_username) = server.mcp_username.as_deref()
+        && !mcp_username.trim().is_empty()
+        && !is_valid_username(mcp_username)
+    {
+        return Err(CoreError::InvalidArgument(format!(
+            "Invalid MCP username: '{mcp_username}'."
         )));
     }
-
-    store.add_or_update_server(server)?;
 
     Ok(())
 }
@@ -79,20 +94,7 @@ pub fn save(
     original: Option<&str>,
     server: &ServerConfigEntry,
 ) -> Result<(), CoreError> {
-    validate_ssl_mode(server)?;
-
-    if !is_valid_host(&server.host) {
-        return Err(CoreError::InvalidArgument(format!(
-            "Invalid host: '{}'.",
-            server.host
-        )));
-    }
-    if !server.username.trim().is_empty() && !is_valid_username(&server.username) {
-        return Err(CoreError::InvalidArgument(format!(
-            "Invalid username: '{}'.",
-            server.username
-        )));
-    }
+    validate_server_fields(server)?;
 
     let Some(original) = original else {
         // Cadastro novo: as regras do `add` (nome livre).
@@ -120,9 +122,21 @@ pub fn save(
 
     store.add_or_update_server(server)?;
 
+    let has_mcp_user = server
+        .mcp_username
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty());
+
     if renamed {
         // A senha guardada precisa acompanhar o nome novo, senão fica órfã no cofre.
         move_password(original, &server.name);
+        if has_mcp_user {
+            move_mcp_password(original, &server.name);
+        } else {
+            delete_mcp_password(original);
+        }
+    } else if !has_mcp_user {
+        delete_mcp_password(&server.name);
     }
 
     Ok(())
@@ -133,7 +147,16 @@ pub fn save(
 /// Falha de cofre não impede a edição: o cadastro já está gravado, e o pior caso é a senha ficar sob o
 /// nome antigo (recuperável com `set-password`).
 fn move_password(from: &str, to: &str) {
-    let keyring = SystemKeyring::new();
+    move_keyring_secret(&SystemKeyring::new(), from, to);
+}
+
+/// Leva a senha MCP somente leitura de um nome para outro, quando existe.
+fn move_mcp_password(from: &str, to: &str) {
+    move_keyring_secret(&SystemKeyring::mcp(), from, to);
+}
+
+/// Migra um segredo entre chaves dentro do mesmo serviço do cofre.
+fn move_keyring_secret(keyring: &SystemKeyring, from: &str, to: &str) {
     if let Ok(Some(password)) = keyring.get(from)
         && keyring.set(to, &password).is_ok()
     {
@@ -153,6 +176,7 @@ pub fn remove(store: &ConfigStore, name: &str) -> Result<(), CoreError> {
     }
 
     forget_password(name);
+    delete_mcp_password(name);
 
     Ok(())
 }
@@ -168,6 +192,26 @@ pub fn set_password(store: &ConfigStore, name: &str, password: &str) -> Result<(
     }
 
     store_password(name, password)
+}
+
+/// Guarda a senha somente leitura do MCP para um servidor no serviço `mustel.mcp`.
+///
+/// O servidor precisa existir (exit 41 quando não existe), como em [`set_password`].
+pub fn set_mcp_password(store: &ConfigStore, name: &str, password: &str) -> Result<(), CoreError> {
+    if store.get_server(name)?.is_none() {
+        return Err(CoreError::InvalidArgument(format!(
+            "Server '{name}' not found."
+        )));
+    }
+
+    SystemKeyring::mcp()
+        .set(name, password)
+        .map_err(|error| CoreError::InvalidState(error.to_string()))
+}
+
+/// Apaga a senha MCP guardada para o servidor, sem impedir a edição ou remoção do cadastro.
+pub fn delete_mcp_password(server: &str) {
+    let _ = SystemKeyring::mcp().delete(server);
 }
 
 /// O que o teste de conexão descobriu.
@@ -492,6 +536,47 @@ mod tests {
 
         let error = set_password(&store, "nao-existe", "segredo").expect_err("recusa");
         assert_eq!(error.to_string(), "Server 'nao-existe' not found.");
+    }
+
+    #[test]
+    fn mcp_username_is_validated_and_persisted() {
+        let (_directory, store) = store();
+
+        let invalid = ServerConfigEntry {
+            mcp_username: Some("nome inválido".to_string()),
+            ..server("dev")
+        };
+        let error = add(&store, &invalid).expect_err("recusa mcp_username inválido");
+        assert_eq!(error.to_string(), "Invalid MCP username: 'nome inválido'.");
+        assert_eq!(error.exit_code(), exit_code::INVALID_ARGUMENT);
+
+        let valid = ServerConfigEntry {
+            mcp_username: Some("mustel_ro".to_string()),
+            ..server("dev")
+        };
+        add(&store, &valid).expect("cadastra");
+        assert_eq!(
+            list(&store).expect("lista")[0].mcp_username.as_deref(),
+            Some("mustel_ro")
+        );
+
+        let edited_invalid = ServerConfigEntry {
+            mcp_username: Some("outro inválido".to_string()),
+            ..valid.clone()
+        };
+        let error = save(&store, Some("dev"), &edited_invalid).expect_err("recusa na edição");
+        assert_eq!(error.to_string(), "Invalid MCP username: 'outro inválido'.");
+
+        let cleared = ServerConfigEntry {
+            mcp_username: None,
+            ..valid
+        };
+        save(&store, Some("dev"), &cleared).expect("remove mcp_username");
+        assert_eq!(list(&store).expect("lista")[0].mcp_username, None);
+
+        let error = set_mcp_password(&store, "nao-existe", "segredo").expect_err("recusa");
+        assert_eq!(error.to_string(), "Server 'nao-existe' not found.");
+        assert_eq!(error.exit_code(), exit_code::INVALID_ARGUMENT);
     }
 
     #[test]

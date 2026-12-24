@@ -15,10 +15,9 @@ use std::time::Duration;
 
 use mustel_core::config::model::SelectionQuery;
 use mustel_core::config::{ConfigStore, ServerConfigEntry};
-use mustel_core::credentials::{CredentialStore, SystemKeyring};
 use mustel_core::error::CoreError;
-use mustel_core::postgres::settings::ConnectionSettings;
 use mustel_core::query::plan::ServerRun;
+use mustel_core::usecases::connection;
 use mustel_core::usecases::custom_databases::{self, LoadedSelection, ServerSelection};
 use mustel_core::usecases::db_servers::CatalogDatabase;
 use mustel_core::usecases::query_run::{self, QueryRunRequest};
@@ -88,32 +87,12 @@ pub fn absolute(path: &str) -> PathBuf {
 
 /// A conexão resolvida de um servidor do cadastro, sem banco (o núcleo troca por alvo).
 pub fn server_run(server: &ServerConfigEntry, password: &str) -> Result<ServerRun, InputError> {
-    let ssl_mode =
-        server
-            .ssl_mode
-            .parse()
-            .map_err(|error: mustel_core::postgres::tls::SslModeError| {
-                InputError::Config(error.to_string())
-            })?;
-
-    Ok(ServerRun {
-        name: server.name.clone(),
-        max_parallelism: server.max_parallelism as usize,
-        databases: server.databases.clone(),
-        exclude_patterns: server.exclude_patterns.clone(),
-        fetch_all_databases: server.fetch_all_databases,
-        settings: ConnectionSettings {
-            host: server.host.clone(),
-            port: server.port,
-            user: server.username.clone(),
-            password: Some(password.to_string()),
-            database: None,
-            ssl_mode,
-            connect_timeout: Duration::from_secs(u64::from(server.timeout).max(1)),
-            command_timeout: Duration::from_secs(DEFAULT_COMMAND_TIMEOUT_SECONDS),
-            ..ConnectionSettings::default()
-        },
-    })
+    connection::server_run(
+        server,
+        password,
+        Duration::from_secs(DEFAULT_COMMAND_TIMEOUT_SECONDS),
+    )
+    .map_err(|error| InputError::Config(error.to_string()))
 }
 
 /// A conexão de um servidor do cadastro rodando **exatamente** as bases marcadas (D15).
@@ -126,16 +105,18 @@ pub fn server_run_marked(
     password: &str,
     databases: &[String],
 ) -> Result<ServerRun, InputError> {
-    Ok(ServerRun {
-        databases: databases.to_vec(),
-        fetch_all_databases: false,
-        ..server_run(server, password)?
-    })
+    connection::server_run_marked(
+        server,
+        password,
+        databases,
+        Duration::from_secs(DEFAULT_COMMAND_TIMEOUT_SECONDS),
+    )
+    .map_err(|error| InputError::Config(error.to_string()))
 }
 
 /// Senha guardada do servidor no cofre do sistema.
 pub fn stored_password(server: &str) -> Result<String, InputError> {
-    match SystemKeyring::new().get(server) {
+    match connection::stored_password(server) {
         Ok(Some(password)) => Ok(password),
         _ => Err(InputError::NoPassword(server.to_string())),
     }

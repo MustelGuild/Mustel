@@ -11,6 +11,7 @@ Commands:
   database  Database utilities
   settings  Manage Mustel settings and server configurations
   gui       Open the graphical interface
+  mcp       Run or test the read-only MCP server for AI agents
   help      Print this message or the help of the given subcommand(s)
 
 Options:

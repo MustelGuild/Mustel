@@ -286,10 +286,12 @@
 
 ## Resumo
 
-- **Total de linhas:** 178
-- **`coberta`:** 174
+- **Total de linhas:** 184
+- **`coberta`:** 180
 - **`pendente`:** 1 (IF-244)
 - **`nao-coberta`:** 3 (IF-025 pool, pendência de release; IF-141 prompt por servidor; IF-163 superfície nova do Mustel)
+
+> Contagem conferida em 2026-12-23: IF-273 a IF-278 entraram cobertas com o servidor MCP somente leitura (`mustel mcp serve` / `test`, três camadas read-only, slot único por servidor, exportação JSONL privada e opt-in/escopo por servidor).
 
 > Contagem conferida em 2026-11-13: IF-272 entrou coberta com o combo de servidor em checkbox
 > (vários servidores no filtro, `All servers` mestre e o estado explícito de nenhum).
@@ -314,3 +316,9 @@
 
 | IF-249 | SEC | B | o `baseUrl` de IA exige `https`; `http` só em loopback (`localhost`, `127.0.0.1`, `[::1]`), e URL com credenciais é recusada ao salvar e antes de cada requisição | aba Settings › AI profiles e geração de SQL | crates/mustel-core/src/usecases/ai.rs::tests::the_ai_base_url_requires_https_except_on_loopback | coberta |
 | IF-066 | SEC | B | `sslMode` inválido **no cadastro** é erro (exit 40 no `test`/execução e 2 no `add`); a flag `--ssl-mode` inválida também é erro, nunca `Prefer` em silêncio | config com `"sslMode": "Requiree"` em `settings db-servers test` | crates/mustel-core/src/usecases/db_servers.rs::tests::an_invalid_ssl_mode_in_the_config_is_an_error; crates/mustel/src/commands/query/settings.rs::tests::an_invalid_ssl_mode_in_the_config_is_an_error; crates/mustel/src/commands/settings/db_servers/add.rs::tests::an_invalid_ssl_mode_is_refused; crates/mustel-gui/src/query.rs::tests::an_invalid_ssl_mode_is_a_config_error | coberta |
+| IF-273 | MCP | B | `mustel mcp serve` expõe exatamente 5 tools (`list_servers`, `list_databases`, `get_schema`, `query`, `query_many`) sobre `rmcp` (`stdio`), todas com `readOnlyHint: true`, fala apenas JSON-RPC em `stdout` e envia erros de parse de `mustel mcp ...` para `stderr`; `mcp` aparece no `--help` raiz | `mustel mcp serve`, `mustel mcp --flag-inexistente` e `mustel --help` | crates/mustel/tests/mcp_stdio.rs::serve_speaks_pure_json_rpc_on_stdout_and_parse_errors_use_stderr; crates/mustel-mcp/tests/stdio.rs::protocol_exposes_five_read_only_tools_and_enforces_scope_and_policy; crates/mustel/tests/cli_tree.rs::root_help_lists_the_migrated_groups_and_the_gui | coberta |
+| IF-274 | MCP | B | Camada 1 do modo somente leitura: allowlist *fail-closed* via `sqlparser` exige exatamente 1 statement (`SELECT` sem `INTO`/locks/CTEs de escrita, `VALUES`, `SHOW` ou `EXPLAIN` sem `ANALYZE`, inclusive `EXPLAIN (ANALYZE)`) e recusa DML/DDL, `COPY` (inclusive `TO STDOUT`), `CALL`, `DO`, `SET`, locks e erro de parse | `query` e `query_many` no MCP | crates/mustel-core/src/query/read_only_policy.rs::tests::rejects_writes_ddl_copy_procedures_locking_and_session_commands; crates/mustel-mcp/tests/stdio.rs::protocol_exposes_five_read_only_tools_and_enforces_scope_and_policy | coberta |
+| IF-275 | MCP | B | Camada 2 do modo somente leitura: preflight no `pg_catalog` recusa `SUPERUSER`, `BYPASSRLS`, `CREATEDB`, `CREATEROLE`, `REPLICATION`, membership em roles privilegiados, `CREATE` em schemas não-sistema (com dica específica para `public`) e escrita em relações, sugerindo o SQL de role read-only | abertura de conexão MCP e `mustel mcp test` | crates/mustel-core/src/postgres/read_only_check.rs::tests::every_role_attribute_violation_is_rejected_with_guidance; crates/mustel-core/tests/postgres_integration.rs::read_only_check_rejects_privileged_roles_and_accepts_pg_read_all_data | coberta |
+| IF-276 | MCP | B | o `ServerPool` serializa acessos por servidor (case-insensitive) garantindo no máximo 1 conexão ativa por servidor; servidores distintos rodam em paralelo | chamadas concorrentes e `query_many` no MCP | crates/mustel-mcp/src/pool.rs::tests::same_server_slot_serializes_access_and_different_servers_run_in_parallel | coberta |
+| IF-277 | MCP | B | com `save_to_file: true`, o MCP grava JSONL válido em diretório privado (`0700` e arquivo `0600` no Unix) usando `create_new` (recusa symlink/sobrescrita) e respeita os caps de linhas e bytes | `query` / `query_many` com `save_to_file: true` | crates/mustel-mcp/src/export.rs::tests::exports_valid_jsonl_with_private_permissions_and_enforces_caps | coberta |
+| IF-278 | MCP | B | servidores sem `mcpUsername` ficam invisíveis/recusados no MCP e usam o cofre separado `mustel.mcp`; servidores com `fetchAllDatabases: false` listam e aceitam apenas as bases configuradas (filtradas por `excludePatterns`), sem consultar `pg_database` | `list_servers`, `list_databases`, `get_schema`, `query`, `query_many` | crates/mustel-mcp/tests/stdio.rs::protocol_exposes_five_read_only_tools_and_enforces_scope_and_policy; crates/mustel-core/src/usecases/connection.rs::tests::for_mcp_requires_mcp_username_and_uses_it | coberta |

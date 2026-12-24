@@ -121,7 +121,11 @@ fn warn_if_password_is_on_the_command_line() {
     use std::io::IsTerminal;
 
     let uses_flag = std::env::args().any(|argument| {
-        argument == "-W" || argument == "--password" || argument.starts_with("--password=")
+        argument == "-W"
+            || argument == "--password"
+            || argument.starts_with("--password=")
+            || argument == "--mcp-password"
+            || argument.starts_with("--mcp-password=")
     });
     if uses_flag && std::io::stdin().is_terminal() {
         eprintln!(
@@ -147,7 +151,12 @@ fn handle_parse_error(error: &clap::Error) -> i32 {
             exit_code::SUCCESS
         }
         _ => {
-            println!("Error: {error}");
+            // `mustel mcp` fala JSON-RPC em stdout; erro de parse nunca pode sujar o canal.
+            if std::env::args().nth(1).as_deref() == Some("mcp") {
+                eprintln!("Error: {error}");
+            } else {
+                println!("Error: {error}");
+            }
             exit_code::GENERAL
         }
     }

@@ -28,20 +28,37 @@ pub fn run(args: DbServersAddArgs) -> Result<i32, CoreError> {
     } else {
         None
     };
+    let stdin_mcp_password = if args.mcp_password_stdin {
+        Some(password_input::read_from_stdin()?)
+    } else {
+        None
+    };
 
     let interactive_requested = args.interactive
         || args.name.as_deref().is_none_or(str::is_empty)
         || args.host.as_deref().is_none_or(str::is_empty);
 
     if interactive_requested {
-        return add_interactive(&args, stdin_password.as_deref());
+        return add_interactive(
+            &args,
+            stdin_password.as_deref(),
+            stdin_mcp_password.as_deref(),
+        );
     }
 
-    add_direct(&args, stdin_password.as_deref())
+    add_direct(
+        &args,
+        stdin_password.as_deref(),
+        stdin_mcp_password.as_deref(),
+    )
 }
 
 /// Caminho com todas as flags: valida, grava e (com `-W`) guarda a senha no cofre.
-fn add_direct(args: &DbServersAddArgs, stdin_password: Option<&str>) -> Result<i32, CoreError> {
+fn add_direct(
+    args: &DbServersAddArgs,
+    stdin_password: Option<&str>,
+    stdin_mcp_password: Option<&str>,
+) -> Result<i32, CoreError> {
     let name = require(args.name.as_deref(), "--name (-n)")?;
     let host = require(args.host.as_deref(), "--host (-H)")?;
 
@@ -58,6 +75,13 @@ fn add_direct(args: &DbServersAddArgs, stdin_password: Option<&str>) -> Result<i
         db_servers::set_password(&store, name, password)?;
     }
 
+    let mcp_password = stdin_mcp_password
+        .map(str::to_string)
+        .or_else(|| args.mcp_password.clone());
+    if let Some(mcp_password) = mcp_password.as_deref() {
+        db_servers::set_mcp_password(&store, name, mcp_password)?;
+    }
+
     println!("Server '{name}' added successfully.");
     println!("Use '{BINARY} settings db-servers set-password {name}' to set the password.");
     Ok(0)
@@ -67,6 +91,7 @@ fn add_direct(args: &DbServersAddArgs, stdin_password: Option<&str>) -> Result<i
 fn add_interactive(
     args: &DbServersAddArgs,
     stdin_password: Option<&str>,
+    stdin_mcp_password: Option<&str>,
 ) -> Result<i32, CoreError> {
     let name = prompts::text("Server name*: ", args.name.as_deref())?;
     if name.trim().is_empty() {
@@ -149,6 +174,7 @@ fn add_interactive(
         host,
         port: u16::try_from(port).unwrap_or(5432),
         username,
+        mcp_username: normalize_optional(args.mcp_username.as_deref()),
         databases,
         fetch_all_databases: fetch_all,
         exclude_patterns,
@@ -157,6 +183,13 @@ fn add_interactive(
         max_parallelism: u32::try_from(max_parallelism).unwrap_or(4),
     };
     db_servers::add(&store, &server)?;
+
+    let mcp_password = stdin_mcp_password
+        .map(str::to_string)
+        .or_else(|| args.mcp_password.clone());
+    if let Some(mcp_password) = mcp_password.as_deref() {
+        db_servers::set_mcp_password(&store, &name, mcp_password)?;
+    }
 
     match action.as_str() {
         "Save and set password" => {
@@ -225,6 +258,14 @@ fn validate_ssl_mode(raw: Option<&str>) -> Result<(), CoreError> {
         .map_err(|error| CoreError::InvalidArgument(error.to_string()))
 }
 
+/// Normaliza um texto opcional, descartando strings vazias ou só com espaços.
+fn normalize_optional(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string)
+}
+
 /// Monta a entrada a partir das flags (defaults iguais aos do legado).
 ///
 /// A **porta** é checada aqui, e não no núcleo, porque a mensagem do legado cita o valor cru da flag
@@ -248,6 +289,7 @@ fn build_entry(
         host: host.to_string(),
         port: u16::try_from(args.port).unwrap_or(5432),
         username: args.username.clone().unwrap_or_default(),
+        mcp_username: normalize_optional(args.mcp_username.as_deref()),
         databases: args
             .databases
             .as_deref()
@@ -310,5 +352,40 @@ mod tests {
     fn exclude_patterns_fall_back_to_the_defaults() {
         assert_eq!(split_list_or_default(""), default_exclude_patterns());
         assert_eq!(split_list_or_default("a",), vec!["a"]);
+    }
+
+    #[test]
+    fn build_entry_normalizes_mcp_username() {
+        let base = DbServersAddArgs {
+            name: Some("prod".to_string()),
+            interactive: false,
+            host: Some("localhost".to_string()),
+            port: 5432,
+            username: Some("postgres".to_string()),
+            mcp_username: Some("  mustel_ro  ".to_string()),
+            mcp_password: None,
+            mcp_password_stdin: false,
+            password: None,
+            password_stdin: false,
+            databases: None,
+            ssl_mode: None,
+            timeout: None,
+            max_parallelism: None,
+            fetch_all_databases: false,
+            exclude_patterns: None,
+        };
+        let entry = build_entry(&base, "prod", "localhost").expect("monta");
+        assert_eq!(entry.mcp_username.as_deref(), Some("mustel_ro"));
+
+        let blank = DbServersAddArgs {
+            mcp_username: Some("   ".to_string()),
+            ..base
+        };
+        assert_eq!(
+            build_entry(&blank, "prod", "localhost")
+                .expect("monta")
+                .mcp_username,
+            None
+        );
     }
 }

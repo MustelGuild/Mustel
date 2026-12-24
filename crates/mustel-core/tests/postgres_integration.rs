@@ -594,3 +594,186 @@ async fn a_selection_query_reads_strings_and_loose_columns() {
         .await
         .expect("limpa o cenário");
 }
+
+#[tokio::test]
+async fn read_only_check_rejects_privileged_roles_and_accepts_pg_read_all_data() {
+    let Some(settings) = settings() else {
+        eprintln!("skipped: set MUSTEL_PG_TEST_URL");
+        return;
+    };
+
+    let admin = connect(&settings).await.expect("conecta como admin");
+    // O usuário de teste geralmente é superuser: precisa ser recusado.
+    let admin_error = mustel_core::postgres::read_only_check::verify(&admin)
+        .await
+        .expect_err("admin não pode passar no preflight");
+    assert!(
+        admin_error.to_string().contains("not eligible"),
+        "{admin_error}"
+    );
+
+    let suffix = std::process::id();
+    let ro_role = format!("mustel_ro_test_{suffix}");
+    let schema_role = format!("mustel_schema_test_{suffix}");
+    let schema_name = format!("mustel_ro_schema_{suffix}");
+    let password = "mustel_ro_test_password";
+
+    admin
+        .batch_execute(&format!(
+            "DROP SCHEMA IF EXISTS {schema_name} CASCADE;
+             DROP ROLE IF EXISTS {ro_role};
+             DROP ROLE IF EXISTS {schema_role};
+             CREATE ROLE {schema_role} LOGIN PASSWORD '{password}';
+             CREATE SCHEMA {schema_name};
+             GRANT CREATE ON SCHEMA {schema_name} TO {schema_role};
+             CREATE ROLE {ro_role} LOGIN PASSWORD '{password}';
+             GRANT pg_read_all_data TO {ro_role};"
+        ))
+        .await
+        .expect("prepara roles de teste");
+
+    let ro_settings = ConnectionSettings {
+        user: ro_role.clone(),
+        password: Some(password.to_string()),
+        ..settings.clone()
+    };
+    let ro_client = connect(&ro_settings).await.expect("conecta como ro");
+    let verified = mustel_core::postgres::read_only_check::verify(&ro_client)
+        .await
+        .expect("role com pg_read_all_data precisa passar");
+    assert_eq!(verified, ro_role);
+    drop(ro_client);
+
+    let schema_settings = ConnectionSettings {
+        user: schema_role.clone(),
+        password: Some(password.to_string()),
+        ..settings.clone()
+    };
+    let schema_client = connect(&schema_settings)
+        .await
+        .expect("conecta como role com CREATE");
+    let schema_error = mustel_core::postgres::read_only_check::verify(&schema_client)
+        .await
+        .expect_err("role com CREATE em schema deve ser recusado");
+    assert!(
+        schema_error.to_string().contains("CREATE privilege"),
+        "{schema_error}"
+    );
+    drop(schema_client);
+
+    admin
+        .batch_execute(&format!(
+            "DROP SCHEMA IF EXISTS {schema_name} CASCADE;
+             DROP ROLE IF EXISTS {ro_role};
+             DROP ROLE IF EXISTS {schema_role};"
+        ))
+        .await
+        .expect("limpa roles de teste");
+}
+
+#[tokio::test]
+async fn json_query_stream_decodes_native_types_and_rolls_back() {
+    let Some(settings) = settings() else {
+        eprintln!("skipped: set MUSTEL_PG_TEST_URL");
+        return;
+    };
+
+    let (client, handle) = mustel_core::postgres::client::connect_with_handle(&settings)
+        .await
+        .expect("conecta");
+
+    let mut stream = mustel_core::postgres::client::JsonQueryStream::open_read_only(
+        &client,
+        "SELECT \
+            NULL::int AS nil, \
+            true AS flag, \
+            123.45::numeric(10,2) AS amount, \
+            ARRAY[1, NULL, 3]::int[] AS nums, \
+            '{\"k\":\"v\"}'::jsonb AS payload, \
+            '\\xdeadbeef'::bytea AS raw, \
+            '10.0.0.0/24'::cidr AS net, \
+            interval '2 days 03:00:00' AS span, \
+            '2026-01-02T03:04:05Z'::timestamptz AS ts",
+        Duration::from_secs(30),
+    )
+    .await
+    .expect("abre stream json");
+
+    let row = stream
+        .next_row()
+        .await
+        .expect("lê linha")
+        .expect("tem linha");
+    assert_eq!(row[0], serde_json::Value::Null);
+    assert_eq!(row[1], serde_json::json!(true));
+    assert_eq!(row[2], serde_json::json!("123.45"));
+    assert_eq!(row[3], serde_json::json!([1, null, 3]));
+    assert_eq!(row[4], serde_json::json!({"k": "v"}));
+    assert_eq!(row[5], serde_json::json!("\\xdeadbeef"));
+    assert_eq!(row[6], serde_json::json!("10.0.0.0/24"));
+    assert_eq!(row[7], serde_json::json!("2 days 03:00:00"));
+    assert_eq!(row[8], serde_json::json!("2026-01-02T03:04:05Z"));
+    assert!(stream.next_row().await.expect("fim").is_none());
+    drop(stream);
+
+    client.batch_execute("ROLLBACK").await.expect("rollback");
+    drop(client);
+    handle.await.expect("task encerra");
+}
+
+#[tokio::test]
+async fn schema_filter_and_table_details_return_compact_pk_and_fks() {
+    let Some(settings) = settings() else {
+        eprintln!("skipped: set MUSTEL_PG_TEST_URL");
+        return;
+    };
+
+    let client = connect(&settings).await.expect("conecta");
+    let suffix = std::process::id();
+    let parent = format!("mustel_parent_{suffix}");
+    let child = format!("mustel_child_{suffix}");
+
+    client
+        .batch_execute(&format!(
+            "DROP TABLE IF EXISTS {child} CASCADE;
+             DROP TABLE IF EXISTS {parent} CASCADE;
+             CREATE TABLE {parent} (id bigint PRIMARY KEY, name text NOT NULL);
+             CREATE TABLE {child} (
+                 id bigint PRIMARY KEY,
+                 parent_id bigint NOT NULL REFERENCES {parent}(id),
+                 note text
+             );"
+        ))
+        .await
+        .expect("cria tabelas");
+
+    let filtered = mustel_core::usecases::schema::list_relations(&client, None, Some(&child))
+        .await
+        .expect("filtra");
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].name, child);
+
+    let targets = vec![mustel_core::usecases::schema::parse_table_ref(&format!(
+        "public.{child}"
+    ))];
+    let details = mustel_core::usecases::schema::load_table_details(&client, &targets)
+        .await
+        .expect("detalhes");
+    assert_eq!(details.len(), 1);
+    let cols: Vec<String> = details[0].columns.iter().map(|c| c.compact()).collect();
+    assert_eq!(cols, vec!["id:bigint*", "parent_id:bigint!", "note:text"]);
+    let fks: Vec<String> = details[0]
+        .foreign_keys
+        .iter()
+        .map(|fk| fk.compact())
+        .collect();
+    assert_eq!(fks, vec![format!("parent_id->public.{parent}.id")]);
+
+    client
+        .batch_execute(&format!(
+            "DROP TABLE IF EXISTS {child} CASCADE;
+             DROP TABLE IF EXISTS {parent} CASCADE;"
+        ))
+        .await
+        .expect("limpa tabelas");
+}

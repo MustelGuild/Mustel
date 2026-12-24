@@ -10,8 +10,10 @@
 
 pub mod client;
 pub mod connection_string;
+pub mod json_value;
 pub mod locator;
 pub mod password;
+pub mod read_only_check;
 pub mod settings;
 pub mod tls;
 pub mod value;

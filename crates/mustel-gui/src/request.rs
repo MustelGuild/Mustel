@@ -31,8 +31,17 @@ pub enum Request {
         /// Senha em texto (vai direto para o cofre).
         password: String,
     },
+    /// Guarda a senha somente leitura do MCP para um servidor no serviço `mustel.mcp`.
+    SetMcpPassword {
+        /// Servidor.
+        name: String,
+        /// Senha em texto (vai direto para o cofre `mustel.mcp`).
+        password: String,
+    },
     /// Testa a conexão de um servidor.
     TestConnection(ServerConfigEntry),
+    /// Testa a conexão MCP e valida o preflight somente leitura no `pg_catalog`.
+    TestMcpConnection(ServerConfigEntry),
     /// Cancela o job em andamento.
     CancelJob,
     /// Consulta o GitHub em busca de uma versão nova (botão do About).
@@ -191,6 +200,8 @@ pub enum JobResult {
     Removed(String),
     /// A senha foi guardada.
     PasswordSaved(String),
+    /// A senha MCP foi guardada.
+    McpPasswordSaved(String),
     /// O teste de conexão terminou.
     ///
     /// Carrega o **resultado** (e não só o sucesso) porque o botão do cartão precisa marcar o
@@ -201,6 +212,13 @@ pub enum JobResult {
         server: String,
         /// Deu certo? Os bancos encontrados, ou a mensagem do erro.
         outcome: Result<Vec<String>, String>,
+    },
+    /// O teste MCP (preflight somente leitura) terminou.
+    McpTested {
+        /// Servidor testado.
+        server: String,
+        /// Nome do role validado ou o motivo da recusa/erro.
+        outcome: Result<String, String>,
     },
     /// A consulta terminou; os caminhos vêm do núcleo.
     QueryDone {

@@ -105,6 +105,7 @@ fn the_config_never_holds_a_password_field() {
         host: "localhost".to_string(),
         port: 5432,
         username: "postgres".to_string(),
+        mcp_username: None,
         databases: vec!["db".to_string()],
         fetch_all_databases: false,
         exclude_patterns: vec!["template*".to_string(), "postgres".to_string()],

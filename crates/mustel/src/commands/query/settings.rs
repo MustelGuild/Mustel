@@ -24,13 +24,12 @@
 //! e o `--connection-lifetime` só valeria num pool, onde não é usado ainda.
 
 use mustel_core::config::{ConfigStore, ServerConfigEntry, UserDefaults};
-use mustel_core::credentials::{CredentialStore, SystemKeyring};
 use mustel_core::error::CoreError;
 use mustel_core::postgres::connection_string;
 use mustel_core::postgres::settings::ConnectionSettings;
 use mustel_core::postgres::tls::SslMode;
 use mustel_core::query::plan::ServerRun;
-use mustel_core::usecases::query_run;
+use mustel_core::usecases::{connection, query_run};
 
 use crate::cli::QueryRunArgs;
 use crate::ui::prompts;
@@ -114,34 +113,32 @@ fn connection_settings(
 ) -> Result<ConnectionSettings, CoreError> {
     let password = resolve_password(server, args, stdin_password)?;
     let ssl_mode = resolve_ssl_mode(args, server)?;
-
-    Ok(ConnectionSettings {
+    let command_timeout =
+        std::time::Duration::from_secs(args.command_timeout.unwrap_or(300).max(1) as u64);
+    let effective = ServerConfigEntry {
         host: resolve_text(args.host.as_deref(), &server.host),
         port: resolve_port(args.port.as_deref(), server.port),
-        user: resolve_text(args.username.as_deref(), &server.username),
-        password: Some(password),
-        database: None,
-        ssl_mode,
-        connect_timeout: std::time::Duration::from_secs(
-            // O `--timeout` do CLI é `i32`; o cadastro guarda segundos (u32).
-            args.timeout
-                .map(|seconds| seconds.max(1) as u64)
-                .unwrap_or_else(|| u64::from(server.timeout).max(1)),
-        ),
-        command_timeout: std::time::Duration::from_secs(
-            args.command_timeout.unwrap_or(300).max(1) as u64
-        ),
-        // As opções de pool entram aqui para não serem silenciosamente descartadas: o `--keepalive`
-        // vai para o socket da conexão (ver `to_pg_config`) e as demais só valeriam num pool, que o
-        // Mustel não tem.
-        pooling: args.pooling.unwrap_or(true),
-        min_pool_size: args.min_pool_size.unwrap_or(1).max(0) as u32,
-        max_pool_size: args.max_pool_size.unwrap_or(100).max(0) as u32,
-        keepalive: std::time::Duration::from_secs(args.keepalive.unwrap_or(0).max(0) as u64),
-        connection_lifetime: std::time::Duration::from_secs(
-            args.connection_lifetime.unwrap_or(0).max(0) as u64,
-        ),
-    })
+        username: resolve_text(args.username.as_deref(), &server.username),
+        ssl_mode: ssl_mode.as_str().to_string(),
+        timeout: args
+            .timeout
+            .map(|seconds| seconds.max(1) as u32)
+            .unwrap_or_else(|| server.timeout.max(1)),
+        ..server.clone()
+    };
+    let mut settings = connection::from_server(&effective, &password, command_timeout)?;
+
+    // As opções de pool entram aqui para não serem silenciosamente descartadas: o `--keepalive`
+    // vai para o socket da conexão (ver `to_pg_config`) e as demais só valeriam num pool, que o
+    // Mustel não tem.
+    settings.pooling = args.pooling.unwrap_or(true);
+    settings.min_pool_size = args.min_pool_size.unwrap_or(1).max(0) as u32;
+    settings.max_pool_size = args.max_pool_size.unwrap_or(100).max(0) as u32;
+    settings.keepalive = std::time::Duration::from_secs(args.keepalive.unwrap_or(0).max(0) as u64);
+    settings.connection_lifetime =
+        std::time::Duration::from_secs(args.connection_lifetime.unwrap_or(0).max(0) as u64);
+
+    Ok(settings)
 }
 
 /// Senha: stdin → `-W` → `MUSTEL_PASSWORD` → cofre → prompt.
@@ -168,7 +165,7 @@ fn resolve_password(
         return Ok(password);
     }
 
-    if let Ok(Some(password)) = SystemKeyring::new().get(&server.name) {
+    if let Ok(Some(password)) = connection::stored_password(&server.name) {
         return Ok(password);
     }
 

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="314" viewBox="0 0 920 314" role="img" aria-label="Proteção de contexto em volume grande — C5 (5.000 linhas de orders)">
+  <title>Proteção de contexto em volume grande — C5 (5.000 linhas de orders)</title>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12.5px; fill: #475569; }
+    .panel-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+    .group-label { font-size: 12.5px; font-weight: 600; fill: #0f172a; }
+    .bar-label { font-size: 11.5px; fill: #475569; }
+    .val-label { font-size: 11.5px; font-weight: 600; fill: #0f172a; }
+    .tick-label { font-size: 10.5px; fill: #475569; }
+    .legend-label { font-size: 11.5px; fill: #475569; }
+    .badge-text { font-size: 10.5px; font-weight: 700; fill: #115e59; }
+  </style>
+  <rect x="0.5" y="0.5" width="919" height="313" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="28" y="36" class="title">Proteção de contexto em volume grande — C5 (5.000 linhas de orders)</text>
+  <text x="28" y="56" class="subtitle">Tokens enviados ao modelo: Híbrido-A (arquivo + amostra de 20 linhas) vs despejo inline</text>
+  <rect x="28" y="72" width="12" height="12" rx="3" fill="#0f766e"/>
+  <text x="46" y="82" class="legend-label">Mustel MCP (save_to_file: true)</text>
+  <rect x="269" y="72" width="12" height="12" rx="3" fill="#475569"/>
+  <text x="287" y="82" class="legend-label">psql --csv redirecionado</text>
+  <rect x="465" y="72" width="12" height="12" rx="3" fill="#d97706"/>
+  <text x="483" y="82" class="legend-label">psql --csv inline</text>
+  <rect x="615" y="72" width="12" height="12" rx="3" fill="#b91c1c"/>
+  <text x="633" y="82" class="legend-label">psql ASCII inline</text>
+  <rect x="28" y="100" width="864" height="188" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="124" class="panel-title">C5 · 5.000 linhas de orders — tokens que entram na janela do modelo (escala 0–115.000)</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="269" text-anchor="middle" class="tick-label">0</text>
+  <line x1="330.7" y1="138" x2="330.7" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="330.7" y="269" text-anchor="middle" class="tick-label">25k</text>
+  <line x1="407.5" y1="138" x2="407.5" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="407.5" y="269" text-anchor="middle" class="tick-label">50k</text>
+  <line x1="484.2" y1="138" x2="484.2" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="484.2" y="269" text-anchor="middle" class="tick-label">75k</text>
+  <line x1="561.0" y1="138" x2="561.0" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="561.0" y="269" text-anchor="middle" class="tick-label">100k</text>
+  <line x1="607.0" y1="138" x2="607.0" y2="254" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="607.0" y="269" text-anchor="middle" class="tick-label">115k tok</text>
+  <line x1="254" y1="138" x2="254" y2="254" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="154" class="group-label">Arquivo + amostra vs saída despejada inline</text>
+  <text x="244" y="173" text-anchor="end" class="bar-label">psql --csv &gt; arq + head 20</text>
+  <rect x="254" y="160" width="4.0" height="18" rx="3" fill="#475569"/>
+  <text x="266.0" y="173" class="val-label">288 tok (1.150 B · 311 KB CSV)</text>
+  <text x="244" y="197" text-anchor="end" class="bar-label">Mustel MCP (save_to_file)</text>
+  <rect x="254" y="184" width="4.0" height="18" rx="3" fill="#0f766e"/>
+  <text x="266.0" y="197" class="val-label">369 tok (1.475 B · 638 KB JSONL)</text>
+  <rect x="474.0" y="184.0" width="110" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="482.0" y="196.5" class="badge-text">-99,5% vs inline</text>
+  <text x="244" y="221" text-anchor="end" class="bar-label">psql --csv inline (5.000)</text>
+  <rect x="254" y="208" width="238.6" height="18" rx="3" fill="#d97706"/>
+  <text x="500.6" y="221" class="val-label">77.735 tok (310.940 B)</text>
+  <text x="244" y="245" text-anchor="end" class="bar-label">psql ASCII inline (5.000)</text>
+  <rect x="254" y="232" width="324.3" height="18" rx="3" fill="#b91c1c"/>
+  <text x="586.3" y="245" class="val-label">105.640 tok (422.559 B)</text>
+</svg>

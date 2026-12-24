@@ -20,6 +20,17 @@ use crate::postgres::tls::{SslMode, tls_connector};
 /// Erros de conexão viram [`CoreError::Postgres`] **com** `sqlstate` quando o servidor informou um (o
 /// oráculo usa `10` nesse caso e `11` quando não há SQLSTATE).
 pub async fn connect(settings: &ConnectionSettings) -> Result<tokio_postgres::Client, CoreError> {
+    let (client, _handle) = connect_with_handle(settings).await?;
+    Ok(client)
+}
+
+/// Abre uma conexão devolvendo também o [`JoinHandle`](tokio::task::JoinHandle) da task de I/O.
+///
+/// O `ServerPool` do MCP precisa aguardar o encerramento real da task após `drop(client)` antes de
+/// abrir outra conexão no mesmo servidor, garantindo no máximo uma conexão ativa por vez.
+pub async fn connect_with_handle(
+    settings: &ConnectionSettings,
+) -> Result<(tokio_postgres::Client, tokio::task::JoinHandle<()>), CoreError> {
     let mut config = settings.to_pg_config();
     config.ssl_mode(driver_ssl_mode(settings.ssl_mode));
 
@@ -31,21 +42,21 @@ pub async fn connect(settings: &ConnectionSettings) -> Result<tokio_postgres::Cl
                 .map_err(map_error)?;
 
             // A conexão precisa de uma task própria; quando ela cai, `client.is_closed()` fica true.
-            tokio::spawn(async move {
+            let handle = tokio::spawn(async move {
                 let _ = connection.await;
             });
 
-            Ok(client)
+            Ok((client, handle))
         }
         SslMode::Prefer | SslMode::Require => {
             let tls = tls_connector()?;
             let (client, connection) = config.connect(tls).await.map_err(map_error)?;
 
-            tokio::spawn(async move {
+            let handle = tokio::spawn(async move {
                 let _ = connection.await;
             });
 
-            Ok(client)
+            Ok((client, handle))
         }
     }
 }
@@ -456,6 +467,86 @@ impl QueryStream {
 
         match tokio::time::timeout(self.command_timeout, next).await {
             Ok(Some(Ok(row))) => row_text(&row).map(Some),
+            Ok(Some(Err(error))) => Err(map_error(error)),
+            Ok(None) => Ok(None),
+            Err(_) => Err(timeout_error(self.command_timeout)),
+        }
+    }
+}
+
+/// Fluxo de leitura somente leitura que entrega linhas como [`serde_json::Value`] sobre um cliente
+/// existente (reusado pelo pool de conexão única do MCP).
+///
+/// Abre `BEGIN TRANSACTION READ ONLY; SET LOCAL statement_timeout = '<ms>ms'` antes do `prepare`.
+/// Quem chama é responsável por executar `ROLLBACK` ao encerrar ou descartar a conexão em caso de
+/// falha/cancelamento.
+pub struct JsonQueryStream {
+    /// Colunas do resultado, na ordem devolvida pelo servidor.
+    columns: Vec<String>,
+    /// Linhas do driver, uma por vez.
+    rows: Pin<Box<tokio_postgres::RowStream>>,
+    /// Timeout de comando aplicado por leitura.
+    command_timeout: Duration,
+}
+
+impl JsonQueryStream {
+    /// Abre uma consulta somente leitura em `client` e devolve o fluxo tipado em JSON.
+    pub async fn open_read_only(
+        client: &tokio_postgres::Client,
+        sql: &str,
+        command_timeout: Duration,
+    ) -> Result<Self, CoreError> {
+        let timeout_ms = command_timeout.as_millis().clamp(1, i32::MAX as u128);
+        let begin_sql =
+            format!("BEGIN TRANSACTION READ ONLY; SET LOCAL statement_timeout = '{timeout_ms}ms'");
+
+        match tokio::time::timeout(command_timeout, client.batch_execute(&begin_sql)).await {
+            Ok(result) => result.map_err(map_error)?,
+            Err(_) => return Err(timeout_error(command_timeout)),
+        }
+
+        let statement = match tokio::time::timeout(command_timeout, client.prepare(sql)).await {
+            Ok(result) => result.map_err(map_error)?,
+            Err(_) => return Err(timeout_error(command_timeout)),
+        };
+
+        let columns = statement
+            .columns()
+            .iter()
+            .map(|column| column.name().to_string())
+            .collect();
+
+        let rows = match tokio::time::timeout(
+            command_timeout,
+            client.query_raw(
+                &statement,
+                std::iter::empty::<&(dyn tokio_postgres::types::ToSql + Sync)>(),
+            ),
+        )
+        .await
+        {
+            Ok(result) => result.map_err(map_error)?,
+            Err(_) => return Err(timeout_error(command_timeout)),
+        };
+
+        Ok(Self {
+            columns,
+            rows: Box::pin(rows),
+            command_timeout,
+        })
+    }
+
+    /// Colunas do resultado, na ordem do `SELECT`.
+    pub fn columns(&self) -> &[String] {
+        &self.columns
+    }
+
+    /// Próxima linha decodificada como valores JSON nativos; `None` quando o fluxo terminou.
+    pub async fn next_row(&mut self) -> Result<Option<Vec<serde_json::Value>>, CoreError> {
+        let next = std::future::poll_fn(|context| self.rows.as_mut().poll_next(context));
+
+        match tokio::time::timeout(self.command_timeout, next).await {
+            Ok(Some(Ok(row))) => crate::postgres::json_value::row_to_json(&row).map(Some),
             Ok(Some(Err(error))) => Err(map_error(error)),
             Ok(None) => Ok(None),
             Err(_) => Err(timeout_error(self.command_timeout)),

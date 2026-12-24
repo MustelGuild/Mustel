@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="892" viewBox="0 0 920 892" role="img" aria-label="Latência mediana (ms) — Mustel MCP vs psql + pgpass">
+  <title>Latência mediana (ms) — Mustel MCP vs psql + pgpass</title>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12.5px; fill: #475569; }
+    .panel-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+    .group-label { font-size: 12.5px; font-weight: 600; fill: #0f172a; }
+    .bar-label { font-size: 11.5px; fill: #475569; }
+    .val-label { font-size: 11.5px; font-weight: 600; fill: #0f172a; }
+    .tick-label { font-size: 10.5px; fill: #475569; }
+    .legend-label { font-size: 11.5px; fill: #475569; }
+    .badge-text { font-size: 10.5px; font-weight: 700; fill: #115e59; }
+  </style>
+  <rect x="0.5" y="0.5" width="919" height="891" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="28" y="36" class="title">Latência mediana (ms) — Mustel MCP vs psql + pgpass</text>
+  <text x="28" y="56" class="subtitle">Menor é melhor · PostgreSQL 18.6 local (127.0.0.1:5432) · target/release/mustel</text>
+  <rect x="28" y="72" width="12" height="12" rx="3" fill="#0f766e"/>
+  <text x="46" y="82" class="legend-label">Mustel MCP (stdio)</text>
+  <rect x="185" y="72" width="12" height="12" rx="3" fill="#475569"/>
+  <text x="203" y="82" class="legend-label">psql nativo (in-container, pgpass)</text>
+  <rect x="446" y="72" width="12" height="12" rx="3" fill="#d97706"/>
+  <text x="464" y="82" class="legend-label">podman exec psql (host Bazzite)</text>
+  <rect x="28" y="100" width="864" height="374" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="124" class="panel-title">A · Mesma base e exportação (escala 0–25 ms)</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="440" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="455" text-anchor="middle" class="tick-label">0</text>
+  <line x1="344.6" y1="138" x2="344.6" y2="440" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="344.6" y="455" text-anchor="middle" class="tick-label">5 ms</text>
+  <line x1="435.2" y1="138" x2="435.2" y2="440" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="435.2" y="455" text-anchor="middle" class="tick-label">10 ms</text>
+  <line x1="525.8" y1="138" x2="525.8" y2="440" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="525.8" y="455" text-anchor="middle" class="tick-label">15 ms</text>
+  <line x1="616.4" y1="138" x2="616.4" y2="440" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="616.4" y="455" text-anchor="middle" class="tick-label">20 ms</text>
+  <line x1="707.0" y1="138" x2="707.0" y2="440" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="707.0" y="455" text-anchor="middle" class="tick-label">25 ms</text>
+  <line x1="254" y1="138" x2="254" y2="440" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="154" class="group-label">C1 · Agregação (1 linha)</text>
+  <text x="244" y="173" text-anchor="end" class="bar-label">Mustel MCP (warm)</text>
+  <rect x="254" y="160" width="13.2" height="18" rx="3" fill="#0f766e"/>
+  <text x="275.2" y="173" class="val-label">0,73 ms</text>
+  <rect x="328.2" y="160.0" width="110" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="336.2" y="172.5" class="badge-text">9,1× mais rápido</text>
+  <text x="244" y="197" text-anchor="end" class="bar-label">psql nativo (pgpass)</text>
+  <rect x="254" y="184" width="120.9" height="18" rx="3" fill="#475569"/>
+  <text x="382.9" y="197" class="val-label">6,67 ms</text>
+  <text x="44" y="232" class="group-label">C2 · 100 linhas (orders)</text>
+  <text x="244" y="251" text-anchor="end" class="bar-label">Mustel MCP (warm)</text>
+  <rect x="254" y="238" width="15.6" height="18" rx="3" fill="#0f766e"/>
+  <text x="277.6" y="251" class="val-label">0,86 ms</text>
+  <rect x="330.6" y="238.0" width="110" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="338.6" y="250.5" class="badge-text">7,2× mais rápido</text>
+  <text x="244" y="275" text-anchor="end" class="bar-label">psql --csv nativo</text>
+  <rect x="254" y="262" width="112.0" height="18" rx="3" fill="#475569"/>
+  <text x="374.0" y="275" class="val-label">6,18 ms</text>
+  <text x="44" y="310" class="group-label">C3 · Schema de 2 tabelas (mesmo banco)</text>
+  <text x="244" y="329" text-anchor="end" class="bar-label">Mustel MCP (warm)</text>
+  <rect x="254" y="316" width="96.6" height="18" rx="3" fill="#0f766e"/>
+  <text x="358.6" y="329" class="val-label">5,33 ms</text>
+  <rect x="411.6" y="316.0" width="110" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="419.6" y="328.5" class="badge-text">3,9× mais rápido</text>
+  <text x="244" y="353" text-anchor="end" class="bar-label">psql \d nativo</text>
+  <rect x="254" y="340" width="378.3" height="18" rx="3" fill="#475569"/>
+  <text x="640.3" y="353" class="val-label">20,88 ms</text>
+  <text x="44" y="388" class="group-label">C5 · Exportação 5.000 linhas (orders)</text>
+  <text x="244" y="407" text-anchor="end" class="bar-label">Mustel MCP (save_to_file)</text>
+  <rect x="254" y="394" width="154.9" height="18" rx="3" fill="#0f766e"/>
+  <text x="416.9" y="407" class="val-label">8,55 ms</text>
+  <rect x="469.9" y="394.0" width="110" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="477.9" y="406.5" class="badge-text">1,4× mais rápido</text>
+  <text x="244" y="431" text-anchor="end" class="bar-label">psql --csv &gt; arquivo</text>
+  <rect x="254" y="418" width="223.2" height="18" rx="3" fill="#475569"/>
+  <text x="485.2" y="431" class="val-label">12,32 ms</text>
+  <rect x="28" y="492" width="864" height="374" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="516" class="panel-title">B · Cold start, troca de base e execução via podman exec (escala 0–150 ms)</text>
+  <line x1="254.0" y1="530" x2="254.0" y2="832" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="847" text-anchor="middle" class="tick-label">0</text>
+  <line x1="344.6" y1="530" x2="344.6" y2="832" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="344.6" y="847" text-anchor="middle" class="tick-label">30 ms</text>
+  <line x1="435.2" y1="530" x2="435.2" y2="832" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="435.2" y="847" text-anchor="middle" class="tick-label">60 ms</text>
+  <line x1="525.8" y1="530" x2="525.8" y2="832" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="525.8" y="847" text-anchor="middle" class="tick-label">90 ms</text>
+  <line x1="616.4" y1="530" x2="616.4" y2="832" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="616.4" y="847" text-anchor="middle" class="tick-label">120 ms</text>
+  <line x1="707.0" y1="530" x2="707.0" y2="832" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="707.0" y="847" text-anchor="middle" class="tick-label">150 ms</text>
+  <line x1="254" y1="530" x2="254" y2="832" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="546" class="group-label">C0 · Cold start MCP (spawn + handshake + keyring + preflight + 1ª query)</text>
+  <text x="244" y="565" text-anchor="end" class="bar-label">MCP cold start total</text>
+  <rect x="254" y="552" width="73.4" height="18" rx="3" fill="#0f766e"/>
+  <text x="335.4" y="565" class="val-label">24,30 ms (handshake 2,74 ms)</text>
+  <text x="44" y="600" class="group-label">C3 · Schema trocando de base (beta → alpha)</text>
+  <text x="244" y="619" text-anchor="end" class="bar-label">Mustel MCP (switch DB)</text>
+  <rect x="254" y="606" width="71.2" height="18" rx="3" fill="#0f766e"/>
+  <text x="333.2" y="619" class="val-label">23,57 ms</text>
+  <text x="244" y="643" text-anchor="end" class="bar-label">psql \d nativo</text>
+  <rect x="254" y="630" width="63.1" height="18" rx="3" fill="#475569"/>
+  <text x="325.1" y="643" class="val-label">20,88 ms</text>
+  <text x="44" y="678" class="group-label">C1 · Agregação no host Bazzite (sem psql nativo)</text>
+  <text x="244" y="697" text-anchor="end" class="bar-label">Mustel MCP (warm)</text>
+  <rect x="254" y="684" width="4.0" height="18" rx="3" fill="#0f766e"/>
+  <text x="266.0" y="697" class="val-label">0,73 ms</text>
+  <rect x="319.0" y="684.0" width="116" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="327.0" y="696.5" class="badge-text">60,9× mais rápido</text>
+  <text x="244" y="721" text-anchor="end" class="bar-label">podman exec psql</text>
+  <rect x="254" y="708" width="134.2" height="18" rx="3" fill="#d97706"/>
+  <text x="396.2" y="721" class="val-label">44,43 ms</text>
+  <text x="44" y="756" class="group-label">C4 · 3 bases no mesmo servidor (alpha, beta, gamma)</text>
+  <text x="244" y="775" text-anchor="end" class="bar-label">psql --csv 3× seq. nativo</text>
+  <rect x="254" y="762" width="60.9" height="18" rx="3" fill="#475569"/>
+  <text x="322.9" y="775" class="val-label">20,18 ms</text>
+  <text x="244" y="799" text-anchor="end" class="bar-label">Mustel MCP query_many</text>
+  <rect x="254" y="786" width="169.4" height="18" rx="3" fill="#0f766e"/>
+  <text x="431.4" y="799" class="val-label">56,10 ms</text>
+  <rect x="490.4" y="786.0" width="98" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="498.4" y="798.5" class="badge-text">2,4× vs podman</text>
+  <text x="244" y="823" text-anchor="end" class="bar-label">podman exec psql 3× seq.</text>
+  <rect x="254" y="810" width="406.3" height="18" rx="3" fill="#d97706"/>
+  <text x="668.3" y="823" class="val-label">134,52 ms</text>
+</svg>

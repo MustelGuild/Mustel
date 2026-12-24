@@ -7,6 +7,7 @@
 
 pub mod ai;
 pub mod ai_session;
+pub mod connection;
 pub mod custom_databases;
 pub mod database;
 pub mod database_backup;

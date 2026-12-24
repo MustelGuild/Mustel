@@ -1,0 +1,31 @@
+[package]
+name = "mustel-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Adaptador MCP somente leitura (stdio) do Mustel para agentes de IA"
+
+[lints]
+workspace = true
+
+[dependencies]
+mustel-core = { path = "../mustel-core", version = "1.3.0" }
+# `default-features = false` exclui `chrono` (RUSTSEC-2026-0543) e recursos HTTP/OAuth desnecessários.
+rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-io"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-std", "io-util"] }
+tokio-postgres = "0.7"
+tokio-util = "0.7"
+futures-util = "0.3"
+
+[dev-dependencies]
+tempfile = "3"
+
+[package.metadata.release]
+publish = false
+push = false

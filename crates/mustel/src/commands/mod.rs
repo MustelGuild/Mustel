@@ -5,6 +5,7 @@
 //! helper `not_implemented` que existia nesta fase.
 
 pub mod database;
+pub mod mcp;
 pub mod query;
 pub mod settings;
 
@@ -51,6 +52,7 @@ pub async fn dispatch(cli: MustelCli, token: &CancellationToken) -> Result<i32, 
         TopCommand::Database(args) => database::run(args, token).await,
         TopCommand::Settings(args) => settings::run(args, token).await,
         TopCommand::Gui(_) => gui(token),
+        TopCommand::Mcp(args) => mcp::run(args, token).await,
     }
 }
 

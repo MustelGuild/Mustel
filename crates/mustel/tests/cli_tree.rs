@@ -93,9 +93,10 @@ const SCOPE_COMMANDS: &[&[&str]] = &[
 
 #[test]
 /// CONTRACT: IF-002
+/// CONTRACT: IF-273
 fn root_help_lists_the_migrated_groups_and_the_gui() {
     let help = stdout_of(&["--help"]);
-    for group in ["query", "database", "settings", "gui"] {
+    for group in ["query", "database", "settings", "gui", "mcp"] {
         assert!(
             help.contains(group),
             "root help must list `{group}`:\n{help}"
@@ -419,4 +420,40 @@ fn root_help_snapshot() {
 #[test]
 fn query_run_help_snapshot() {
     insta::assert_snapshot!(stdout_of(&["query", "run", "--help"]));
+}
+
+#[test]
+fn db_servers_mcp_flags_are_exposed_and_validate_conflicts() {
+    let add_help = stdout_of(&["settings", "db-servers", "add", "--help"]);
+    for flag in ["--mcp-username", "--mcp-password", "--mcp-password-stdin"] {
+        assert!(
+            add_help.contains(flag),
+            "missing `{flag}` in db-servers add:\n{add_help}"
+        );
+    }
+
+    let set_pw_help = stdout_of(&["settings", "db-servers", "set-password", "--help"]);
+    assert!(
+        set_pw_help.contains("--mcp"),
+        "missing `--mcp` in db-servers set-password:\n{set_pw_help}"
+    );
+
+    let conflict = mustel(&[
+        "settings",
+        "db-servers",
+        "add",
+        "-n",
+        "dev",
+        "-H",
+        "localhost",
+        "--mcp-password",
+        "a",
+        "--mcp-password-stdin",
+    ]);
+    assert_eq!(conflict.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&conflict.stdout).contains("cannot be used with"),
+        "{}",
+        String::from_utf8_lossy(&conflict.stdout)
+    );
 }

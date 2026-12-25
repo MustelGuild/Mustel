@@ -136,10 +136,16 @@ run_podman() {
     podman build -t "$runner_image" -f "$here/runner.Dockerfile" "$here"
 
     echo "==> postgres (TLS)"
+    # O runner fala com `postgres:5432` pela rede interna; publicar porta no host só serve para
+    # inspeção com `--keep` (ou `SMOKE_HOST_PORT`), evitando colisão com portas efêmeras do Linux.
+    local publish=()
+    if [ "$keep" -eq 1 ] || [ -n "${SMOKE_HOST_PORT:-}" ]; then
+        publish=(-p "${SMOKE_HOST_PORT:-55432}:5432")
+    fi
     podman run -d --name "$pg" --network "$net" \
         --network-alias postgres --network-alias postgres-wrong \
         -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=smoke -e POSTGRES_DB=postgres \
-        -p 55432:5432 \
+        ${publish[@]+"${publish[@]}"} \
         --health-cmd "test -f /tmp/smoke-init.done && pg_isready -U postgres -d postgres" \
         --health-interval 3s --health-timeout 5s --health-retries 40 --health-start-period 20s \
         "$pg_image" postgres -c ssl=on \

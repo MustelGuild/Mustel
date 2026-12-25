@@ -264,6 +264,15 @@ impl SearchComboView {
         self.model.empty_hint = hint;
     }
 
+    /// Dispara o callback ao fim do ciclo de efeitos, depois de devolver `SearchComboView` ao `App`.
+    ///
+    /// Os pais costumam chamar `sync_combos` / `combo.update(cx, ...)` dentro de `on_action`;
+    /// executar o callback sincronamente dentro de `cx.listener` gera pânico reentrante no GPUI.
+    fn emit_action(&self, action: ComboAction, window: &mut Window, cx: &mut Context<Self>) {
+        let callback = Rc::clone(&self.on_action);
+        window.defer(cx, move |window, cx| callback(action, window, cx));
+    }
+
     fn handle_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -284,8 +293,7 @@ impl SearchComboView {
             }
             "enter" => {
                 if let Some(action) = self.model.accept_highlighted() {
-                    let callback = Rc::clone(&self.on_action);
-                    callback(action, window, cx);
+                    self.emit_action(action, window, cx);
                     cx.notify();
                 }
             }
@@ -409,8 +417,7 @@ impl Render for SearchComboView {
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _event, window, cx| {
                         if let Some(action) = this.model.select_index(original_idx) {
-                            let callback = Rc::clone(&this.on_action);
-                            callback(action, window, cx);
+                            this.emit_action(action, window, cx);
                             cx.notify();
                         }
                     }));
@@ -444,8 +451,7 @@ impl Render for SearchComboView {
                             move |this, _event, window, cx| {
                                 cx.stop_propagation();
                                 if let Some(action) = this.model.trigger_action(original_idx) {
-                                    let callback = Rc::clone(&this.on_action);
-                                    callback(action, window, cx);
+                                    this.emit_action(action, window, cx);
                                 }
                             },
                         )),

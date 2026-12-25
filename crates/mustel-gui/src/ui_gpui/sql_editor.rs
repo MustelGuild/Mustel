@@ -131,7 +131,7 @@ impl SqlEditorView {
                     if next != this.sql {
                         this.sql.clone_from(&next);
                         let callback = Rc::clone(&this.on_change);
-                        callback(next, window, cx);
+                        window.defer(cx, move |window, cx| callback(next, window, cx));
                     }
                 }
             },

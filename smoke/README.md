@@ -27,8 +27,9 @@ escolhe o runtime:
 
 | Ambiente | Comando | Runtime |
 |---|---|---|
-| Bazzite / Fedora atomic | `./smoke/container-smoke.sh` | podman nativo, **sem** `podman-compose` |
-| Linux com Docker | `./smoke/container-smoke.sh` | `docker compose` |
+| Bazzite / Fedora atomic (`egui`) | `./smoke/container-smoke.sh` | podman nativo, **sem** `podman-compose` |
+| Bazzite / Fedora atomic (`gpui`) | `./smoke/container-smoke.sh --gpui` | podman nativo + Vulkan software (`lavapipe`) |
+| Linux com Docker | `./smoke/container-smoke.sh` (ou `--gpui`) | `docker compose` |
 | Windows | `powershell -ExecutionPolicy Bypass -File smoke/docker-smoke.ps1` | Docker |
 
 As duas entradas se conhecem: o `.sh` rodando num shell do Windows delega para o `.ps1`, e o
@@ -42,9 +43,11 @@ os dois Postgres ficarem `healthy` e roda o runner na frente. Em SELinux enforci
 
 Independente do runtime, o runner sobe o Postgres 18.6 e um runner Linux com Rust, Xvfb, xdotool
 e ImageMagick, roda o CLI e a GUI **dentro do container** e destrói tudo. A GUI é desenhada num
-display virtual (Xvfb); nenhuma janela aparece no desktop. As capturas ficam em `smoke/out/gui`
-(`01-query.png`, `02-connections.png`, `03-settings.png`) e o smoke compara os pixels para provar
-que os cliques nas abas mudaram a tela.
+display virtual (Xvfb); nenhuma janela aparece no desktop. As capturas ficam em `smoke/out/gui` (`egui`) ou `smoke/out/gui-gpui` (`gpui`):
+`01-query.png`, `02-connections.png`, `03-settings.png` e `04-de-volta.png`. No modo `--gpui`, o
+runner compila o binário isolado (`--no-default-features --features gui-gpui,mcp`), usa
+`VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json` e grava o resumo em
+`smoke/out/summary-gpui.txt`.
 
 O fonte é montado em `/src` somente na execução e o `target` do Cargo fica num volume nomeado
 (`mustel-smoke-target`), então o `target/` do host não é tocado. O primeiro run compila o

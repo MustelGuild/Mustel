@@ -215,6 +215,202 @@ pub fn resolve_credential(
     }
 }
 
+/// Uma base e por que (não) entra.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DatabaseChoice {
+    /// Nome do banco.
+    pub name: String,
+    /// `Some(padrão)` quando um `excludePatterns` do servidor barrou a base.
+    pub blocked_by: Option<String>,
+    /// Aviso não bloqueante (ex.: usuário da string sem senha).
+    pub warning: Option<String>,
+}
+
+/// O que a seleção diz para um servidor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerSelection {
+    /// Nome do servidor **do cadastro**.
+    pub server: String,
+    /// Bases que a query trouxe para ele, na ordem em que apareceram.
+    pub databases: Vec<DatabaseChoice>,
+}
+
+/// Por que a validação falhou.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SelectionError {
+    /// Hosts que não existem no cadastro (a carga inteira é abortada).
+    #[error("{} host(s) not registered ({} row(s)): {} — register them in `mustel settings db-servers add`",
+        hosts.len(), rows, hosts.join(", "))]
+    UnknownHosts {
+        /// Hosts distintos encontrados, na ordem.
+        hosts: Vec<String>,
+        /// Quantas linhas dependiam deles.
+        rows: usize,
+    },
+    /// Um mesmo host+porta casa com mais de um servidor cadastrado.
+    #[error("host {}:{} matches more than one registered server ({}): add a `server` column to the query",
+        host, port, candidates.join(", "))]
+    AmbiguousServer {
+        /// Host da linha.
+        host: String,
+        /// Porta da linha.
+        port: u16,
+        /// Servidores que casaram.
+        candidates: Vec<String>,
+    },
+    /// A coluna `server` trouxe um nome que não está no cadastro.
+    #[error("server '{}' from the `server` column is not registered", name)]
+    UnknownServer {
+        /// Nome que veio na linha.
+        name: String,
+    },
+    /// Nenhuma linha aproveitável.
+    #[error("the selection query returned no usable row")]
+    Empty,
+}
+
+/// Roda o SQL e devolve as linhas normalizadas.
+///
+/// Linha sem `host` ou sem `database` é descartada e **contada** em `ignored_rows` — o status da tela
+/// precisa desse número para não esconder lixo.
+pub async fn load(
+    client: &tokio_postgres::Client,
+    sql: &str,
+) -> Result<LoadedSelection, CoreError> {
+    let rows = client
+        .query(sql, &[])
+        .await
+        .map_err(|error| CoreError::InvalidArgument(format!("selection query failed: {error}")))?;
+
+    let mut selection = LoadedSelection::default();
+    for row in &rows {
+        let parsed = row_to_selection(row);
+        // Sem base não há o que marcar. Sem host **nem** nome de servidor não há como identificar
+        // quem é — a coluna `server` sozinha basta (D9), porque ela aponta para o cadastro.
+        if parsed.database.is_some() && (parsed.host.is_some() || parsed.server.is_some()) {
+            selection.rows.push(parsed);
+        } else {
+            selection.ignored_rows += 1;
+        }
+    }
+
+    Ok(selection)
+}
+
+/// O que [`load`] devolveu.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LoadedSelection {
+    /// Linhas aproveitáveis.
+    pub rows: Vec<SelectionRow>,
+    /// Quantas linhas foram descartadas por falta de host ou de banco.
+    pub ignored_rows: usize,
+}
+
+/// Nomes de coluna que carregam a connection string inteira.
+const CONNECTION_STRING_COLUMNS: [&str; 4] = [
+    "connection_string",
+    "connectionstring",
+    "conn_str",
+    "connstr",
+];
+
+/// Converte uma linha do driver em [`SelectionRow`].
+///
+/// Ordem: coluna de connection string (nominal) → colunas soltas → texto com `=` na primeira coluna
+/// como último recurso (a query pode devolver só a string, sem nome de coluna combinado).
+fn row_to_selection(row: &tokio_postgres::Row) -> SelectionRow {
+    let columns = row.columns();
+
+    if let Some(index) = find_column(columns, &CONNECTION_STRING_COLUMNS)
+        && let Some(text) = text_at(row, Some(index))
+    {
+        let mut parsed = from_connection_string(&text);
+        // A coluna `server` continua valendo ao lado da string: é ela que desempata dois servidores
+        // no mesmo host e porta (D9), e a string — por definição — não sabe o nome do cadastro.
+        parsed.server = text_at(
+            row,
+            find_column(columns, &["server", "server_name", "servername"]),
+        );
+        return parsed;
+    }
+
+    let mut parsed = SelectionRow {
+        // `server` **não** é alias de host: é o nome do servidor cadastrado (D9), a saída para o
+        // caso de dois servidores no mesmo host e porta. O alias `Server=` só vale na connection
+        // string, onde o parser o resolve.
+        host: text_at(row, find_column(columns, &["host", "data source"])),
+        port: text_at(row, find_column(columns, &["port"])).and_then(|text| text.parse().ok()),
+        database: text_at(row, find_column(columns, &["database", "initial catalog"])),
+        user: text_at(
+            row,
+            find_column(columns, &["username", "user id", "userid", "user"]),
+        ),
+        password: text_at(row, find_column(columns, &["password", "pwd"])),
+        server: text_at(
+            row,
+            find_column(columns, &["server", "server_name", "servername"]),
+        ),
+    };
+
+    // Último recurso: a primeira coluna traz uma connection string sem nome combinado.
+    if (parsed.host.is_none() || parsed.database.is_none())
+        && let Some(text) = text_at(row, Some(0))
+        && text.contains('=')
+    {
+        let from_string = from_connection_string(&text);
+        parsed.host = parsed.host.or(from_string.host);
+        parsed.port = parsed.port.or(from_string.port);
+        parsed.database = parsed.database.or(from_string.database);
+        parsed.user = parsed.user.or(from_string.user);
+        parsed.password = parsed.password.or(from_string.password);
+    }
+    parsed
+}
+
+/// A partir de uma connection string Npgsql.
+fn from_connection_string(text: &str) -> SelectionRow {
+    let parsed = connection_string::parse(text);
+    SelectionRow {
+        host: parsed.host,
+        port: parsed.port,
+        database: parsed.database,
+        user: parsed.user,
+        password: parsed.password,
+        server: None,
+    }
+}
+
+/// Índice da primeira coluna que casa com um dos nomes (sem diferenciar maiúsculas).
+fn find_column(columns: &[tokio_postgres::Column], names: &[&str]) -> Option<usize> {
+    columns.iter().position(|column| {
+        names
+            .iter()
+            .any(|name| column.name().eq_ignore_ascii_case(name))
+    })
+}
+
+/// Lê uma coluna como texto, aceitando também inteiros (a porta pode vir de `port int`).
+fn text_at(row: &tokio_postgres::Row, index: Option<usize>) -> Option<String> {
+    let index = index?;
+
+    if let Ok(value) = row.try_get::<usize, Option<String>>(index) {
+        return value
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty());
+    }
+    if let Ok(value) = row.try_get::<usize, Option<i64>>(index) {
+        return value.map(|number| number.to_string());
+    }
+    if let Ok(value) = row.try_get::<usize, Option<i32>>(index) {
+        return value.map(|number| number.to_string());
+    }
+    if let Ok(value) = row.try_get::<usize, Option<i16>>(index) {
+        return value.map(|number| number.to_string());
+    }
+
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -425,200 +621,4 @@ mod tests {
             assert!(!text.contains("segredo"), "senha vazou: {text}");
         }
     }
-}
-
-/// Uma base e por que (não) entra.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DatabaseChoice {
-    /// Nome do banco.
-    pub name: String,
-    /// `Some(padrão)` quando um `excludePatterns` do servidor barrou a base.
-    pub blocked_by: Option<String>,
-    /// Aviso não bloqueante (ex.: usuário da string sem senha).
-    pub warning: Option<String>,
-}
-
-/// O que a seleção diz para um servidor.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServerSelection {
-    /// Nome do servidor **do cadastro**.
-    pub server: String,
-    /// Bases que a query trouxe para ele, na ordem em que apareceram.
-    pub databases: Vec<DatabaseChoice>,
-}
-
-/// Por que a validação falhou.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum SelectionError {
-    /// Hosts que não existem no cadastro (a carga inteira é abortada).
-    #[error("{} host(s) not registered ({} row(s)): {} — register them in `mustel settings db-servers add`",
-        hosts.len(), rows, hosts.join(", "))]
-    UnknownHosts {
-        /// Hosts distintos encontrados, na ordem.
-        hosts: Vec<String>,
-        /// Quantas linhas dependiam deles.
-        rows: usize,
-    },
-    /// Um mesmo host+porta casa com mais de um servidor cadastrado.
-    #[error("host {}:{} matches more than one registered server ({}): add a `server` column to the query",
-        host, port, candidates.join(", "))]
-    AmbiguousServer {
-        /// Host da linha.
-        host: String,
-        /// Porta da linha.
-        port: u16,
-        /// Servidores que casaram.
-        candidates: Vec<String>,
-    },
-    /// A coluna `server` trouxe um nome que não está no cadastro.
-    #[error("server '{}' from the `server` column is not registered", name)]
-    UnknownServer {
-        /// Nome que veio na linha.
-        name: String,
-    },
-    /// Nenhuma linha aproveitável.
-    #[error("the selection query returned no usable row")]
-    Empty,
-}
-
-/// Roda o SQL e devolve as linhas normalizadas.
-///
-/// Linha sem `host` ou sem `database` é descartada e **contada** em `ignored_rows` — o status da tela
-/// precisa desse número para não esconder lixo.
-pub async fn load(
-    client: &tokio_postgres::Client,
-    sql: &str,
-) -> Result<LoadedSelection, CoreError> {
-    let rows = client
-        .query(sql, &[])
-        .await
-        .map_err(|error| CoreError::InvalidArgument(format!("selection query failed: {error}")))?;
-
-    let mut selection = LoadedSelection::default();
-    for row in &rows {
-        let parsed = row_to_selection(row);
-        // Sem base não há o que marcar. Sem host **nem** nome de servidor não há como identificar
-        // quem é — a coluna `server` sozinha basta (D9), porque ela aponta para o cadastro.
-        if parsed.database.is_some() && (parsed.host.is_some() || parsed.server.is_some()) {
-            selection.rows.push(parsed);
-        } else {
-            selection.ignored_rows += 1;
-        }
-    }
-
-    Ok(selection)
-}
-
-/// O que [`load`] devolveu.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LoadedSelection {
-    /// Linhas aproveitáveis.
-    pub rows: Vec<SelectionRow>,
-    /// Quantas linhas foram descartadas por falta de host ou de banco.
-    pub ignored_rows: usize,
-}
-
-/// Nomes de coluna que carregam a connection string inteira.
-const CONNECTION_STRING_COLUMNS: [&str; 4] = [
-    "connection_string",
-    "connectionstring",
-    "conn_str",
-    "connstr",
-];
-
-/// Converte uma linha do driver em [`SelectionRow`].
-///
-/// Ordem: coluna de connection string (nominal) → colunas soltas → texto com `=` na primeira coluna
-/// como último recurso (a query pode devolver só a string, sem nome de coluna combinado).
-fn row_to_selection(row: &tokio_postgres::Row) -> SelectionRow {
-    let columns = row.columns();
-
-    if let Some(index) = find_column(columns, &CONNECTION_STRING_COLUMNS)
-        && let Some(text) = text_at(row, Some(index))
-    {
-        let mut parsed = from_connection_string(&text);
-        // A coluna `server` continua valendo ao lado da string: é ela que desempata dois servidores
-        // no mesmo host e porta (D9), e a string — por definição — não sabe o nome do cadastro.
-        parsed.server = text_at(
-            row,
-            find_column(columns, &["server", "server_name", "servername"]),
-        );
-        return parsed;
-    }
-
-    let mut parsed = SelectionRow {
-        // `server` **não** é alias de host: é o nome do servidor cadastrado (D9), a saída para o
-        // caso de dois servidores no mesmo host e porta. O alias `Server=` só vale na connection
-        // string, onde o parser o resolve.
-        host: text_at(row, find_column(columns, &["host", "data source"])),
-        port: text_at(row, find_column(columns, &["port"])).and_then(|text| text.parse().ok()),
-        database: text_at(row, find_column(columns, &["database", "initial catalog"])),
-        user: text_at(
-            row,
-            find_column(columns, &["username", "user id", "userid", "user"]),
-        ),
-        password: text_at(row, find_column(columns, &["password", "pwd"])),
-        server: text_at(
-            row,
-            find_column(columns, &["server", "server_name", "servername"]),
-        ),
-    };
-
-    // Último recurso: a primeira coluna traz uma connection string sem nome combinado.
-    if (parsed.host.is_none() || parsed.database.is_none())
-        && let Some(text) = text_at(row, Some(0))
-        && text.contains('=')
-    {
-        let from_string = from_connection_string(&text);
-        parsed.host = parsed.host.or(from_string.host);
-        parsed.port = parsed.port.or(from_string.port);
-        parsed.database = parsed.database.or(from_string.database);
-        parsed.user = parsed.user.or(from_string.user);
-        parsed.password = parsed.password.or(from_string.password);
-    }
-    parsed
-}
-
-/// A partir de uma connection string Npgsql.
-fn from_connection_string(text: &str) -> SelectionRow {
-    let parsed = connection_string::parse(text);
-    SelectionRow {
-        host: parsed.host,
-        port: parsed.port,
-        database: parsed.database,
-        user: parsed.user,
-        password: parsed.password,
-        server: None,
-    }
-}
-
-/// Índice da primeira coluna que casa com um dos nomes (sem diferenciar maiúsculas).
-fn find_column(columns: &[tokio_postgres::Column], names: &[&str]) -> Option<usize> {
-    columns.iter().position(|column| {
-        names
-            .iter()
-            .any(|name| column.name().eq_ignore_ascii_case(name))
-    })
-}
-
-/// Lê uma coluna como texto, aceitando também inteiros (a porta pode vir de `port int`).
-fn text_at(row: &tokio_postgres::Row, index: Option<usize>) -> Option<String> {
-    let index = index?;
-
-    if let Ok(value) = row.try_get::<usize, Option<String>>(index) {
-        return value
-            .map(|text| text.trim().to_string())
-            .filter(|text| !text.is_empty());
-    }
-    if let Ok(value) = row.try_get::<usize, Option<i64>>(index) {
-        return value.map(|number| number.to_string());
-    }
-    if let Ok(value) = row.try_get::<usize, Option<i32>>(index) {
-        return value.map(|number| number.to_string());
-    }
-    if let Ok(value) = row.try_get::<usize, Option<i16>>(index) {
-        return value.map(|number| number.to_string());
-    }
-
-    None
 }

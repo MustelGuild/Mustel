@@ -5,8 +5,10 @@
 //! do egui — por isso isto não substitui um teste com teclado de verdade, mas é o que prova as
 //! decisões sem abrir janela.
 
+#[cfg(feature = "egui")]
 use egui::{Context, Event, Key, Modifiers, RawInput, TextEdit};
 use mustel_core::usecases::schema::{Column, Function, RelationKind, Schema, Table};
+#[cfg(feature = "egui")]
 use mustel_gui::sql_completion;
 
 fn schema() -> Schema {
@@ -40,6 +42,7 @@ fn schema() -> Schema {
 }
 
 /// O que o popup viu e mostrou num quadro.
+#[cfg(feature = "egui")]
 #[derive(Debug, Default, Clone)]
 struct Seen {
     word: String,
@@ -50,6 +53,7 @@ struct Seen {
 }
 
 /// O editor da tela de consulta, sem janela.
+#[cfg(feature = "egui")]
 struct Editor {
     ctx: Context,
     text: String,
@@ -58,6 +62,7 @@ struct Editor {
     seen: Seen,
 }
 
+#[cfg(feature = "egui")]
 impl Editor {
     fn new() -> Self {
         let ctx = Context::default();
@@ -131,6 +136,7 @@ impl Editor {
 
 /// A palavra é o identificador sob o cursor — o inverso (a palavra ser o **espaço**) deixava o motor
 /// e o popup em desacordo: nada abria ao digitar e o texto aceito grudava no anterior.
+#[cfg(feature = "egui")]
 #[test]
 fn the_word_is_the_identifier_under_the_cursor() {
     let mut editor = Editor::new();
@@ -144,6 +150,7 @@ fn the_word_is_the_identifier_under_the_cursor() {
     assert_eq!(editor.seen.range, (14, 23), "o trecho é a tabela inteira");
 }
 
+#[cfg(feature = "egui")]
 #[test]
 fn the_table_list_opens_right_after_from() {
     let mut editor = Editor::new();
@@ -184,6 +191,7 @@ fn the_table_list_opens_right_after_from() {
 /// `Ctrl+Space` abre mesmo no começo do texto, onde o gatilho automático não abre.
 ///
 /// CONTRACT: IF-210
+#[cfg(feature = "egui")]
 #[test]
 fn ctrl_space_opens_the_list_without_any_typing() {
     let mut editor = Editor::new();
@@ -224,6 +232,7 @@ fn ctrl_space_opens_the_list_without_any_typing() {
 }
 
 /// Dentro de string ou comentário não se sugere nada (regra do núcleo, conferida na ligação).
+#[cfg(feature = "egui")]
 #[test]
 fn nothing_opens_inside_a_literal_or_a_comment() {
     let mut editor = Editor::new();
@@ -240,5 +249,78 @@ fn nothing_opens_inside_a_literal_or_a_comment() {
         editor.seen.suggestions == 0 && !editor.seen.open,
         "comentário não sugere: {:?}",
         editor.seen
+    );
+}
+
+#[cfg(feature = "gpui")]
+#[test]
+fn gpui_word_is_identifier_under_cursor() {
+    use mustel_gui::state::completion_core::CompletionInput;
+
+    let sql = "select * from bench_bkp";
+    let input = CompletionInput::from_byte_offset(sql, sql.len());
+    assert_eq!(input.word, "bench_bkp");
+    assert_eq!((input.word_start, input.word_end), (14, 23));
+}
+
+#[cfg(feature = "gpui")]
+#[test]
+fn gpui_table_list_opens_right_after_from() {
+    use mustel_gui::ui_gpui::sql_editor::SqlCompletionProvider;
+
+    let schema = schema();
+    let sql = "select name from ";
+    let items = SqlCompletionProvider::build_items(sql, sql.len(), false, Some(&schema));
+    assert!(
+        items.iter().any(|item| item.label.contains("bench_bkp")),
+        "esperava bench_bkp após FROM: {items:?}"
+    );
+}
+
+/// `Ctrl+Space` (`force = true`) abre mesmo no começo do texto vazio.
+/// CONTRACT: IF-210
+#[cfg(feature = "gpui")]
+#[test]
+fn gpui_ctrl_space_opens_without_typing() {
+    use mustel_gui::ui_gpui::sql_editor::SqlCompletionProvider;
+
+    let schema = schema();
+    assert!(SqlCompletionProvider::build_items("", 0, false, Some(&schema)).is_empty());
+    let forced = SqlCompletionProvider::build_items("", 0, true, Some(&schema));
+    assert!(
+        !forced.is_empty(),
+        "Ctrl+Space deve sugerir no editor vazio"
+    );
+}
+
+#[cfg(feature = "gpui")]
+#[test]
+fn gpui_nothing_opens_inside_literal_or_comment() {
+    use mustel_gui::ui_gpui::sql_editor::SqlCompletionProvider;
+
+    let schema = schema();
+    let in_string = "select 'bench";
+    assert!(
+        SqlCompletionProvider::build_items(in_string, in_string.len(), false, Some(&schema))
+            .is_empty()
+    );
+    let in_comment = "select 1 -- bench";
+    assert!(
+        SqlCompletionProvider::build_items(in_comment, in_comment.len(), false, Some(&schema))
+            .is_empty()
+    );
+}
+
+#[cfg(feature = "gpui")]
+#[test]
+fn gpui_qualified_alias_suggests_table_columns() {
+    use mustel_gui::ui_gpui::sql_editor::SqlCompletionProvider;
+
+    let schema = schema();
+    let sql = "select c. from clientes c";
+    let items = SqlCompletionProvider::build_items(sql, 9, false, Some(&schema));
+    assert!(
+        items.iter().any(|item| item.label == "id"),
+        "esperava coluna id para o alias c.: {items:?}"
     );
 }

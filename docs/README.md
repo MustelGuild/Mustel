@@ -46,6 +46,7 @@ só é a origem da maior parte da documentação ruim.
 | | [Instalar no Windows](how-to/instalar-no-windows.md) | [Instalador do Windows](reference/instalador-windows.md) | |
 | | [Usar o servidor MCP com agentes](how-to/usar-mcp-com-agentes.md) | [Servidor MCP](reference/mcp.md) | [Por que o MCP é assim](explanation/mcp.md) |
 | | | | [Benchmark: MCP vs psql](explanation/benchmark-mcp.md) |
+| | | | [Benchmark: egui vs GPUI](explanation/benchmark-egui-vs-gpui.md) |
 | | | | [Auditoria de segurança (2026-11-08)](explanation/auditoria-de-seguranca.md) |
 
 ## A bússola

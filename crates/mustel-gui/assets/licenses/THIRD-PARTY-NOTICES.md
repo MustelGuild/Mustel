@@ -18,6 +18,14 @@ Dependência transitiva de `dirs`. Código-fonte: <https://github.com/soc/option
 distribui o componente sem modificações; o texto da Mozilla Public License 2.0 está em
 <https://www.mozilla.org/media/MPL/2.0/index.txt>.
 
+## Backend GPUI e ícones Lucide
+
+- **gpui**, **gpui_platform_linux**, **gpui_platform_windows**, **gpui-component** e
+  **gpui-kit-assets**: distribuídos sob **Apache-2.0**.
+- **Ícones Lucide** embutidos via `gpui-kit-assets`: distribuídos sob **ISC**.
+- Componentes em domínio público (**CC0-1.0**), como `notify` e `tiny-keccak`, constam no
+  inventário `sbom.cdx.json` e em `THIRD-PARTY-LICENSES.md`.
+
 ## Demais componentes
 
 Os textos completos das licenças de todos os componentes compilados estão em

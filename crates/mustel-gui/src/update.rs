@@ -9,41 +9,41 @@ use mustel_core::update::{
     download, helper_command,
 };
 
-use crate::toast::ToastId;
+use crate::state::toast_state::ToastId;
 
 /// O estado do updater na janela.
 #[derive(Debug, Default)]
-pub(crate) struct State {
+pub struct State {
     /// A release conhecida, quando o check achou uma versão nova.
-    pub(crate) release: Option<Release>,
+    pub release: Option<Release>,
     /// O toast sticky do update.
-    pub(crate) toast: Option<ToastId>,
+    pub toast: Option<ToastId>,
     /// O token do download em andamento (para o `X` cancelar).
-    pub(crate) cancel: Option<CancellationToken>,
+    pub cancel: Option<CancellationToken>,
     /// Há um check em andamento?
-    pub(crate) checking: bool,
+    pub checking: bool,
     /// Há um download em andamento?
-    pub(crate) downloading: bool,
+    pub downloading: bool,
     /// O check automático já foi agendado nesta sessão?
-    pub(crate) checked_once: bool,
+    pub checked_once: bool,
 }
 
 /// Um executável a atualizar e o asset correspondente.
 #[derive(Debug, Clone)]
-pub(crate) struct Target {
+pub struct Target {
     /// Nome do arquivo no diretório (`mustel.exe`, …).
-    pub(crate) name: String,
+    pub name: String,
     /// O executável em uso/sibling.
-    pub(crate) target: PathBuf,
+    pub target: PathBuf,
     /// Onde baixar o payload (quando a pasta é gravável).
-    pub(crate) payload: PathBuf,
+    pub payload: PathBuf,
     /// O asset da release.
-    pub(crate) asset: Asset,
+    pub asset: Asset,
 }
 
 /// O que o download terminou fazendo.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Installed {
+pub enum Installed {
     /// O helper foi disparado; o app vai reiniciar.
     Started,
     /// A pasta do executável não é gravável: o arquivo ficou aqui para instalar à mão.
@@ -54,7 +54,7 @@ pub(crate) enum Installed {
 ///
 /// No Windows, os **dois** `.exe` que estiverem lado a lado; no Linux, o `mustel`. O executável em
 /// uso precisa estar entre os alvos (senão o helper não teria o que relançar).
-pub(crate) fn targets(release: &Release, current: &Path) -> Result<Vec<Target>, String> {
+pub fn targets(release: &Release, current: &Path) -> Result<Vec<Target>, String> {
     let Some(dir) = current.parent() else {
         return Err("Could not find the folder of this executable.".to_string());
     };
@@ -115,7 +115,7 @@ pub(crate) fn targets(release: &Release, current: &Path) -> Result<Vec<Target>, 
 }
 
 /// O caminho do helper (uma cópia do executável em uso, no mesmo diretório).
-pub(crate) fn helper_path(current: &Path) -> PathBuf {
+pub fn helper_path(current: &Path) -> PathBuf {
     let dir = current.parent().unwrap_or_else(|| Path::new("."));
     let pid = std::process::id();
     match current.extension().and_then(|extension| extension.to_str()) {
@@ -127,7 +127,7 @@ pub(crate) fn helper_path(current: &Path) -> PathBuf {
 }
 
 /// A URL da API (produção) ou o override de debug para o smoke.
-pub(crate) fn check_url() -> Result<String, String> {
+pub fn check_url() -> Result<String, String> {
     #[cfg(debug_assertions)]
     if let Ok(url) = std::env::var("MUSTEL_UPDATE_API")
         && !url.trim().is_empty()
@@ -141,14 +141,14 @@ pub(crate) fn check_url() -> Result<String, String> {
 }
 
 /// Pasta de fallback quando o diretório do executável não é gravável.
-pub(crate) fn fallback_dir(version: &str) -> Result<PathBuf, String> {
+pub fn fallback_dir(version: &str) -> Result<PathBuf, String> {
     let root = mustel_core::activity::paths::state_root()
         .ok_or_else(|| "The system has no state directory for the update.".to_string())?;
     Ok(root.join("updates").join(version))
 }
 
 /// A pasta aceita escrita?
-pub(crate) fn writable(dir: &Path) -> bool {
+pub fn writable(dir: &Path) -> bool {
     let probe = dir.join(format!(".mustel-write-{}", std::process::id()));
     match std::fs::OpenOptions::new()
         .write(true)
@@ -167,7 +167,7 @@ pub(crate) fn writable(dir: &Path) -> bool {
 ///
 /// `fallback` é usado quando a pasta do executável é somente leitura: os arquivos vão para lá e o
 /// retorno é [`Installed::Manual`] (nada é substituído).
-pub(crate) async fn install(
+pub async fn install(
     release: &Release,
     targets: &[Target],
     current: &Path,

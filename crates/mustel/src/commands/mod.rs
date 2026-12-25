@@ -72,14 +72,14 @@ fn print_usage() -> i32 {
 ///
 /// Sem a feature `gui` (build `--no-default-features`), o subcomando existe na árvore mas explica a
 /// ausência em vez de abrir a janela — assim o CLI sem `egui` continua com a mesma superfície.
-#[cfg(feature = "gui")]
+#[cfg(feature = "gui-any")]
 fn gui(_token: &CancellationToken) -> Result<i32, CoreError> {
     mustel_gui::run().map_err(|error| CoreError::Other(error.to_string()))?;
 
     Ok(0)
 }
 
-#[cfg(not(feature = "gui"))]
+#[cfg(not(feature = "gui-any"))]
 fn gui(_token: &CancellationToken) -> Result<i32, CoreError> {
     Err(CoreError::InvalidState(
         "this build has no GUI support; rebuild without --no-default-features to get `mustel gui`"

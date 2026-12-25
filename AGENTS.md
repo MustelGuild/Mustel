@@ -25,14 +25,14 @@ repositório falam pt-BR.
 | `MustelPlans/` | planos de implementação **em andamento** (consolidados em `docs/` ao concluir) |
 | `docs/` | documentação do Mustel em quatro quadrantes (Diátaxis) e o manifesto `contrato-de-interface.md` |
 
-Escopo do produto: grupos **`query`**, **`database`** e **`settings`**, mais a GUI em egui e o servidor
-MCP somente leitura (**`mcp`**). O código .NET do produto anterior foi **removido** do repositório
-em 2026-10-22; o comportamento dele sobrevive como contrato em `fixtures/baseline/` e em
-`docs/contrato-de-interface.md`.
+Escopo do produto: grupos **`query`**, **`database`** e **`settings`**, mais a GUI (`egui` padrão e
+`gpui` aditivo) e o servidor MCP somente leitura (**`mcp`**). O código .NET do produto anterior foi
+**removido** do repositório em 2026-10-22; o comportamento dele sobrevive como contrato em
+`fixtures/baseline/` e em `docs/contrato-de-interface.md`.
 
 ## Stack
 
-- Rust 1.98 (pinado em `rust-toolchain.toml`), edition 2024, resolver 3
+- Rust 1.101 (pinado em `rust-toolchain.toml`), edition 2024, resolver 3
 - CLI: `clap` (derive) · prompts `inquire` · tabelas `tabled` · progresso `indicatif` · estilo `console` + `owo-colors`
 - Async: `tokio` (+ `tokio-util` para `CancellationToken`) — **somente para I/O**
 - Postgres: `tokio-postgres`, com `with-serde_json-1` · dados exportados com `csv`
@@ -44,7 +44,9 @@ em 2026-10-22; o comportamento dele sobrevive como contrato em `fixtures/baselin
   código morto
 - Erros: `thiserror` no core, `anyhow` apenas no binário · logs: log de atividade em JSONL
   (`mustel_core::activity`), não `tracing`
-- GUI: `eframe`/`egui` (+ `egui_extras`), atrás da feature `gui`
+- GUI: `eframe`/`egui` (+ `egui_extras`), atrás da feature `gui` (padrão), e backend alternativo
+  nativo `gpui` (`gpui-component` + `tree-sitter-sql`), atrás da feature `gui-gpui`; quando ambas
+  estão compiladas, `MUSTEL_GUI_BACKEND=gpui` seleciona o GPUI em runtime
 - Testes: `insta` (snapshots), `expectrl` (PTY), `tempfile`, `tokio-postgres` (integração Postgres)
 
 ## Estrutura
@@ -53,7 +55,7 @@ em 2026-10-22; o comportamento dele sobrevive como contrato em `fixtures/baselin
 crates/
 ├── mustel-core/     lib: config, credentials, postgres, pgpass, casos de uso, eventos (sem UI)
 ├── mustel/          bin `mustel`: clap, UI de terminal, comandos finos
-├── mustel-gui/      lib egui usada pelo subcomando `gui`
+├── mustel-gui/      lib com backends egui e gpui (camada pura em `state/`), usada por `gui`
 ├── mustel-mcp/      lib adaptadora MCP stdio somente leitura (`rmcp`) usada pelo subcomando `mcp`
 └── mustel-testkit/  fixtures do baseline + comparação de contrato (bins de captura/diagnóstico)
 legacy/              (removido em 2026-10-22; recuperável pelo histórico do Git)
@@ -72,6 +74,13 @@ cargo fmt --all                 # CI roda com --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo run -p mustel -- --help
 ./target/release/mustel --version
+
+# Perfis de GUI e smoke em container
+cargo build -p mustel --no-default-features --features gui,mcp        # apenas egui
+cargo build -p mustel --no-default-features --features gui-gpui,mcp   # apenas gpui
+MUSTEL_GUI_BACKEND=gpui cargo run -p mustel --bin mustel --all-features -- gui
+./smoke/container-smoke.sh                                            # smoke egui
+./smoke/container-smoke.sh --gpui                                     # smoke gpui (lavapipe)
 
 # Suítes gated (só rodam com a variável)
 MUSTEL_KEYRING_TESTS=1 cargo test --workspace

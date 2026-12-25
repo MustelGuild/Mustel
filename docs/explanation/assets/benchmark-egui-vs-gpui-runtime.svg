@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="600" viewBox="0 0 920 600" role="img" aria-label="Inicialização e memória (RSS/HWM) — egui vs GPUI">
+  <title>Inicialização e memória (RSS/HWM) — egui vs GPUI</title>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12.5px; fill: #475569; }
+    .panel-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+    .group-label { font-size: 12.5px; font-weight: 600; fill: #0f172a; }
+    .bar-label { font-size: 11.5px; fill: #475569; }
+    .val-label { font-size: 11.5px; font-weight: 600; fill: #0f172a; }
+    .tick-label { font-size: 10.5px; fill: #475569; }
+    .legend-label { font-size: 11.5px; fill: #475569; }
+  <rect x="0.5" y="0.5" width="919" height="599" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  </style>
+  <rect x="0.5" y="0.5" width="919" height="99" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="28" y="36" class="title">Inicialização e memória (RSS/HWM) — egui vs GPUI</text>
+  <text x="28" y="56" class="subtitle">Menor é melhor · Xvfb 1280×800×24 · renderização em software (llvmpipe vs lavapipe)</text>
+  <rect x="28" y="72" width="12" height="12" rx="3" fill="#475569"/>
+  <text x="46" y="82" class="legend-label">egui (gui,mcp · OpenGL llvmpipe)</text>
+  <rect x="274" y="72" width="12" height="12" rx="3" fill="#0f766e"/>
+  <text x="292" y="82" class="legend-label">GPUI (gui-gpui,mcp · Vulkan lavapipe)</text>
+  <rect x="28" y="100" width="864" height="148" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="124" class="panel-title">A · Cold start até janela mapeada (mediana, n = 5)</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="229" text-anchor="middle" class="tick-label">0</text>
+  <line x1="352.0" y1="138" x2="352.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="352.0" y="229" text-anchor="middle" class="tick-label">10 ms</text>
+  <line x1="450.0" y1="138" x2="450.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.0" y="229" text-anchor="middle" class="tick-label">20 ms</text>
+  <line x1="548.0" y1="138" x2="548.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="548.0" y="229" text-anchor="middle" class="tick-label">30 ms</text>
+  <line x1="646.0" y1="138" x2="646.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="646.0" y="229" text-anchor="middle" class="tick-label">40 ms</text>
+  <line x1="744.0" y1="138" x2="744.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="744.0" y="229" text-anchor="middle" class="tick-label">50 ms</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="214" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="152" class="group-label">Spawn → janela visível no Xvfb</text>
+  <text x="244.0" y="171" text-anchor="end" class="bar-label">egui (llvmpipe)</text>
+  <rect x="254.0" y="158" width="446.6" height="18" rx="3" fill="#475569"/>
+  <text x="708.6" y="171" class="val-label">46 ms</text>
+  <text x="244.0" y="195" text-anchor="end" class="bar-label">GPUI (lavapipe)</text>
+  <rect x="254.0" y="182" width="327.6" height="18" rx="3" fill="#0f766e"/>
+  <text x="589.6" y="195" class="val-label">33 ms</text>
+  <rect x="631.6" y="182" width="78.0" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="639.6" y="194.5" class="badge-text" fill="#115e59">1,4× menor</text>
+  <rect x="28" y="264" width="864" height="312" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="288" class="panel-title">B · Memória residente em MiB (VmRSS / VmHWM)</text>
+  <line x1="254.0" y1="302" x2="254.0" y2="542" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="557" text-anchor="middle" class="tick-label">0</text>
+  <line x1="352.0" y1="302" x2="352.0" y2="542" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="352.0" y="557" text-anchor="middle" class="tick-label">50 MiB</text>
+  <line x1="450.0" y1="302" x2="450.0" y2="542" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.0" y="557" text-anchor="middle" class="tick-label">100 MiB</text>
+  <line x1="548.0" y1="302" x2="548.0" y2="542" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="548.0" y="557" text-anchor="middle" class="tick-label">150 MiB</text>
+  <line x1="646.0" y1="302" x2="646.0" y2="542" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="646.0" y="557" text-anchor="middle" class="tick-label">200 MiB</text>
+  <line x1="744.0" y1="302" x2="744.0" y2="542" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="744.0" y="557" text-anchor="middle" class="tick-label">250 MiB</text>
+  <line x1="254.0" y1="302" x2="254.0" y2="542" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="316" class="group-label">Idle — aba Query (mediana, n = 5)</text>
+  <text x="244.0" y="335" text-anchor="end" class="bar-label">egui (VmRSS)</text>
+  <rect x="254.0" y="322" width="249.7" height="18" rx="3" fill="#475569"/>
+  <text x="511.7" y="335" class="val-label">127,4 MiB</text>
+  <rect x="580.9" y="322" width="78.0" height="18" rx="9" fill="#e2e8f0"/>
+  <text x="588.9" y="334.5" class="badge-text" fill="#334155">1,5× menor</text>
+  <text x="244.0" y="359" text-anchor="end" class="bar-label">GPUI (VmRSS)</text>
+  <rect x="254.0" y="346" width="365.6" height="18" rx="3" fill="#0f766e"/>
+  <text x="627.6" y="359" class="val-label">186,5 MiB</text>
+  <text x="44" y="394" class="group-label">Activity com 5.000 linhas (VmRSS)</text>
+  <text x="244.0" y="413" text-anchor="end" class="bar-label">egui (VmRSS)</text>
+  <rect x="254.0" y="400" width="253.8" height="18" rx="3" fill="#475569"/>
+  <text x="515.8" y="413" class="val-label">129,5 MiB</text>
+  <rect x="585.0" y="400" width="78.0" height="18" rx="9" fill="#e2e8f0"/>
+  <text x="593.0" y="412.5" class="badge-text" fill="#334155">1,6× menor</text>
+  <text x="244.0" y="437" text-anchor="end" class="bar-label">GPUI (VmRSS)</text>
+  <rect x="254.0" y="424" width="416.5" height="18" rx="3" fill="#0f766e"/>
+  <text x="678.5" y="437" class="val-label">212,5 MiB</text>
+  <text x="44" y="472" class="group-label">Activity com 5.000 linhas (pico VmHWM)</text>
+  <text x="244.0" y="491" text-anchor="end" class="bar-label">egui (VmHWM)</text>
+  <rect x="254.0" y="478" width="253.8" height="18" rx="3" fill="#475569"/>
+  <text x="515.8" y="491" class="val-label">129,5 MiB</text>
+  <text x="244.0" y="515" text-anchor="end" class="bar-label">GPUI (VmHWM)</text>
+  <rect x="254.0" y="502" width="416.5" height="18" rx="3" fill="#0f766e"/>
+  <text x="678.5" y="515" class="val-label">212,5 MiB</text>
+</svg>

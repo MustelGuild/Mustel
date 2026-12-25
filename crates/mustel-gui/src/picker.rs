@@ -9,8 +9,8 @@
 
 use std::path::{Path, PathBuf};
 
-/// Quantos níveis de caminho o cabeçalho mostra antes de cortar.
-const PATH_TAIL_SEGMENTS: usize = 3;
+use crate::state::picker_fs::{existing_ancestor, short_path};
+pub use crate::state::picker_fs::{parent_of, roots, subdirectories};
 
 /// Estado do seletor.
 #[derive(Debug, Default)]
@@ -152,93 +152,6 @@ impl Picker {
 
         chosen
     }
-}
-
-/// Subpastas de `directory`, ordenadas por nome sem diferenciar maiúsculas.
-///
-/// Só diretórios: escolher pasta não deve oferecer arquivo. Entradas ilegíveis são ignoradas em vez de
-/// derrubar a lista inteira — uma pasta protegida no meio não pode esconder as outras.
-pub fn subdirectories(directory: &Path) -> std::io::Result<Vec<PathBuf>> {
-    let mut entries = Vec::new();
-
-    for entry in std::fs::read_dir(directory)? {
-        let Ok(entry) = entry else {
-            continue;
-        };
-        let path = entry.path();
-        if path.is_dir() {
-            entries.push(path);
-        }
-    }
-
-    entries.sort_by_key(|path| {
-        path.file_name()
-            .map(|name| name.to_string_lossy().to_lowercase())
-            .unwrap_or_default()
-    });
-
-    Ok(entries)
-}
-
-/// Pai de `directory`, se houver.
-///
-/// `parent()` devolve `None` na raiz (`C:\` ou `/`), que é exatamente quando o botão de subir precisa
-/// ficar desabilitado — não há caso especial a inventar.
-pub fn parent_of(directory: &Path) -> Option<PathBuf> {
-    directory.parent().map(Path::to_path_buf)
-}
-
-/// Raízes navegáveis.
-///
-/// No Windows não há API em `std` para listar drives; sondar as letras que existem é barato (26
-/// `is_dir`) e não traz dependência. No Unix a raiz é uma só.
-pub fn roots() -> Vec<PathBuf> {
-    if cfg!(windows) {
-        let mut drives = Vec::new();
-        for letter in b'A'..=b'Z' {
-            let candidate = PathBuf::from(format!("{}:\\", letter as char));
-            if candidate.is_dir() {
-                drives.push(candidate);
-            }
-        }
-        drives
-    } else {
-        vec![PathBuf::from("/")]
-    }
-}
-
-/// Primeiro ancestral de `path` que existe, incluindo o próprio.
-///
-/// A caixa pode apontar para uma pasta que ainda não foi criada (a consulta não rodou). Abrir o
-/// seletor no ancestral mais próximo é mais útil que abrir numa pasta inexistente e mostrar erro.
-fn existing_ancestor(path: &Path) -> PathBuf {
-    let mut candidate = path.to_path_buf();
-    loop {
-        if candidate.is_dir() {
-            return candidate;
-        }
-        match candidate.parent() {
-            Some(parent) => candidate = parent.to_path_buf(),
-            None => return std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
-        }
-    }
-}
-
-/// Caminho encurtado para o cabeçalho: as últimas `PATH_TAIL_SEGMENTS` pastas, com `…` na frente.
-fn short_path(path: &Path) -> String {
-    let segments: Vec<String> = path
-        .components()
-        .map(|component| component.as_os_str().to_string_lossy().to_string())
-        .collect();
-
-    if segments.len() <= PATH_TAIL_SEGMENTS {
-        return path.display().to_string();
-    }
-
-    format!(
-        "…{}",
-        segments[segments.len() - PATH_TAIL_SEGMENTS..].join("/")
-    )
 }
 
 #[cfg(test)]

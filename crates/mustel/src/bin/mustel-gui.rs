@@ -1,12 +1,13 @@
 //! Janela do Mustel **sem console** — o binário que se abre com duplo clique no Windows.
 //!
 //! O binário principal (`mustel`) é um programa de console: o Windows cria uma janela de terminal
-//! antes do `main`, e ela fica atrás da janela do egui. Este binário é compilado para o subsistema
+//! antes do `main`, e ela fica atrás da janela gráfica. Este binário é compilado para o subsistema
 //! gráfico do Windows (`windows_subsystem = "windows"`), então nenhum console é criado.
 //!
-//! Ele **não** chama o `mustel`: os dois linkam a mesma biblioteca `mustel-gui` e são
-//! independentes. `mustel` continua sendo o CLI (e abre a janela quando roda sem subcomando num
-//! terminal); `mustel-gui` serve para quem quer só a janela, sem terminal nenhum.
+//! Ele **não** chama o `mustel`: os dois linkam a mesma biblioteca `mustel-gui` e abrem o backend
+//! habilitado (`egui` ou `gpui`; quando ambos estão compilados, `MUSTEL_GUI_BACKEND=gpui` escolhe o
+//! GPUI). `mustel` continua sendo o CLI (e abre a janela quando roda sem subcomando num terminal);
+//! `mustel-gui` serve para quem quer só a janela, sem terminal nenhum.
 //!
 //! Em plataformas que não são Windows o atributo é inerte e o binário é um lançador comum — ele não
 //! vai no pacote do Linux, onde o `.desktop` chama `mustel gui`.

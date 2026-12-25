@@ -1,7 +1,7 @@
 //! O que a janela pede ao núcleo, e o que ela recebe de volta (T42).
 //!
 //! As telas **devolvem** [`Request`]s em vez de executar: quem tem runtime, canal e token é o
-//! [`App`](crate::app::App). É o que mantém o desenho puro e testável.
+//! `App`. É o que mantém o desenho puro e testável.
 
 use std::path::PathBuf;
 
@@ -144,8 +144,8 @@ pub enum Request {
         /// Banco de referência.
         database: String,
     },
-    /// Aplica as preferências de aparência no contexto do `egui` (fonte e escala).
-    ApplyGuiPrefs(crate::fonts::Chosen),
+    /// Aplica as preferências de aparência na janela (fonte e escala).
+    ApplyGuiPrefs(crate::state::fonts_choice::Chosen),
     /// Grava as preferências da janela na seção `gui` do `mustel.jsonc`.
     SaveGuiPrefs(mustel_core::config::model::GuiPrefs),
     /// Ensaia uma query de seleção (aba Settings: `Test`).

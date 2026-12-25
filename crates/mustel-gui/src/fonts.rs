@@ -13,66 +13,10 @@ use std::sync::Arc;
 use fontique::{
     Collection, CollectionOptions, QueryFamily, QueryStatus, SourceCache, SourceCacheOptions,
 };
-use mustel_core::config::model::{DEFAULT_FONT_SCALE, GuiPrefs, MAX_FONT_SCALE, MIN_FONT_SCALE};
+use mustel_core::config::model::{DEFAULT_FONT_SCALE, MAX_FONT_SCALE, MIN_FONT_SCALE};
 
-/// Fonte mono embutida (editor de SQL).
-const FIRA_CODE: &[u8] = include_bytes!("../assets/fonts/FiraCode-Regular.ttf");
-
-/// Nome apresentado no combo para a fonte embutida do editor.
-pub const EMBEDDED_MONO: &str = "Fira Code (embutida)";
-/// Nome apresentado no combo para a fonte embutida da interface.
-pub const EMBEDDED_PROPORTIONAL: &str = "Ubuntu-Light (embutida)";
-
-/// O que aplicar na janela, já resolvido a partir das preferências.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Chosen {
-    /// Família da interface (`None` = embutida).
-    pub interface: Option<String>,
-    /// Família do editor (`None` = embutida).
-    pub editor: Option<String>,
-    /// Escala já dentro da faixa aceita.
-    pub scale: f32,
-}
-
-impl Default for Chosen {
-    fn default() -> Self {
-        Self {
-            interface: None,
-            editor: None,
-            scale: DEFAULT_FONT_SCALE,
-        }
-    }
-}
-
-impl Chosen {
-    /// Lê as preferências gravadas, tratando vazio como "embutida".
-    pub fn from_prefs(prefs: Option<&GuiPrefs>) -> Self {
-        let Some(prefs) = prefs else {
-            return Self::default();
-        };
-        Self {
-            interface: normalise(&prefs.interface_font),
-            editor: normalise(&prefs.editor_font),
-            scale: prefs.clamped_scale(),
-        }
-    }
-
-    /// As preferências para gravar (vazio volta a ser `None`).
-    ///
-    /// Escreve **só** a aparência dentro da seção já existente: a lista de queries de seleção viaja
-    /// no mesmo objeto e não pode sumir quando alguém troca a fonte.
-    pub fn apply_to(&self, prefs: &mut GuiPrefs) {
-        prefs.interface_font = normalise(&self.interface);
-        prefs.editor_font = normalise(&self.editor);
-        prefs.font_scale = self.scale;
-    }
-}
-
-fn normalise(name: &Option<String>) -> Option<String> {
-    name.as_ref()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-}
+pub use crate::state::fonts_choice::{Chosen, EMBEDDED_MONO, EMBEDDED_PROPORTIONAL, clamp_scale};
+use crate::state::fonts_choice::{MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, embedded_bytes};
 
 /// Famílias instaladas no sistema, em ordem alfabética.
 ///
@@ -102,14 +46,6 @@ fn system_font_bytes(family: &str) -> Option<Vec<u8>> {
         QueryStatus::Stop
     });
     bytes
-}
-
-/// Bytes da família pedida, quando ela é uma das embutidas.
-fn embedded_bytes(family: &str) -> Option<&'static [u8]> {
-    if family == EMBEDDED_MONO || family.eq_ignore_ascii_case("fira code") {
-        return Some(FIRA_CODE);
-    }
-    None
 }
 
 /// Ajuste vertical dos glifos da fonte de ícones do egui (`egui-icons`).
@@ -187,15 +123,6 @@ pub fn definitions(chosen: &Chosen) -> (egui::FontDefinitions, Vec<String>) {
     (definitions, problems)
 }
 
-/// Escala presa na faixa aceita (a tela usa antes de gravar).
-pub fn clamp_scale(scale: f32) -> f32 {
-    if scale.is_finite() {
-        scale.clamp(MIN_FONT_SCALE, MAX_FONT_SCALE)
-    } else {
-        DEFAULT_FONT_SCALE
-    }
-}
-
 /// Escala os tamanhos de texto do estilo pela escolha do usuário.
 ///
 /// Mexe nos `text_styles` (não em `pixels_per_point`): assim o **layout** acompanha a fonte, em vez
@@ -245,9 +172,6 @@ pub fn apply(ctx: &egui::Context, chosen: &Chosen) -> Vec<String> {
 /// largura fixa, e o conteúdo é rolável e responsivo (o status trunca, o cartão de perfil desce as
 /// ações). Escalar o mínimo por 1,25 dava 1100×700 — a janela restaurada pulava de volta para esse
 /// tamanho e não podia ser encolhida.
-const MIN_WINDOW_WIDTH: f32 = 880.0;
-const MIN_WINDOW_HEIGHT: f32 = 560.0;
-
 /// Tamanho mínimo da janela (o `Sync` do egui usa isto).
 pub fn min_window_size() -> egui::Vec2 {
     egui::vec2(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
@@ -381,30 +305,5 @@ mod tests {
     #[test]
     fn the_minimum_window_is_a_fixed_floor() {
         assert_eq!(min_window_size(), egui::vec2(880.0, 560.0));
-    }
-
-    /// Ida e volta das preferências: o que a tela escolhe é o que vai para o arquivo.
-    ///
-    /// CONTRACT: IF-219
-    #[test]
-    fn prefs_round_trip_through_the_chosen_value() {
-        let chosen = Chosen {
-            interface: Some("  Segoe UI  ".to_string()),
-            editor: Some(String::new()),
-            scale: 1.1,
-        };
-        let mut prefs = GuiPrefs::default();
-        chosen.apply_to(&mut prefs);
-
-        assert_eq!(prefs.interface_font.as_deref(), Some("Segoe UI"), "apara");
-        assert_eq!(prefs.editor_font, None, "vazio vira ausência");
-        assert_eq!(
-            Chosen::from_prefs(Some(&prefs)),
-            Chosen {
-                interface: Some("Segoe UI".to_string()),
-                editor: None,
-                scale: 1.1,
-            }
-        );
     }
 }

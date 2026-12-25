@@ -20,66 +20,9 @@
 //! `LICENSE` e `THIRD-PARTY-NOTICES.md` são cópias dos arquivos da raiz; a fonte da verdade
 //! continua sendo a raiz, e é ela que o `publish.ps1`/`publish.sh` empacotam.
 
-use std::sync::OnceLock;
-
-/// Versão do produto, herdada do workspace pelo `mustel-gui`.
-pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Repositório do projeto — o `Cargo.toml` é a fonte.
-const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
-
-/// Autor(es) declarados no `Cargo.toml`.
-const AUTHORS: &str = env!("CARGO_PKG_AUTHORS");
-
-/// Texto da licença do próprio Mustel.
-const LICENSE: &str = include_str!("../assets/licenses/LICENSE");
-
-/// Textos completos das licenças dos componentes compilados (união das plataformas).
-const THIRD_PARTY_LICENSES: &str = include_str!("../assets/licenses/THIRD-PARTY-LICENSES.md");
-
-/// Avisos curtos: o componente MPL-2.0 e as fontes embutidas.
-const THIRD_PARTY_NOTICES: &str = include_str!("../assets/licenses/THIRD-PARTY-NOTICES.md");
-
-/// Licença da fonte embutida no editor de SQL.
-const FIRA_CODE_OFL: &str = include_str!("../assets/fonts/FiraCode-OFL.txt");
-
-/// Um documento legal da aba.
-pub(crate) struct Document {
-    /// Título do bloco (o que abre e fecha).
-    pub(crate) title: &'static str,
-    /// Uma linha dizendo o que o documento cobre.
-    pub(crate) summary: &'static str,
-    /// O texto inteiro, como está no arquivo distribuído.
-    pub(crate) body: &'static str,
-}
-
-/// Os documentos, na ordem em que aparecem na tela.
-///
-/// A licença do produto vem primeiro: é a pergunta que se faz ao abrir esta aba. O relatório de
-/// terceiros vem em seguida e a fonte embutida por último, porque a OFL dela já está reproduzida
-/// dentro do relatório — o bloco separado serve para achar o aviso da **Fira Code** sem rolar 400 KB.
-pub(crate) const DOCUMENTS: [Document; 4] = [
-    Document {
-        title: "Mustel — GNU AGPL-3.0-only",
-        summary: "The license of this program.",
-        body: LICENSE,
-    },
-    Document {
-        title: "Third-party licenses",
-        summary: "Full license texts of every crate compiled into this binary, for every platform.",
-        body: THIRD_PARTY_LICENSES,
-    },
-    Document {
-        title: "Third-party notices",
-        summary: "The short notices: the MPL-2.0 component and the embedded fonts.",
-        body: THIRD_PARTY_NOTICES,
-    },
-    Document {
-        title: "Fira Code — SIL Open Font License 1.1",
-        summary: "The font embedded in the SQL editor.",
-        body: FIRA_CODE_OFL,
-    },
-];
+pub(crate) use crate::state::about_docs::{AUTHORS, DOCUMENTS, REPOSITORY, VERSION, lines_of};
+#[cfg(test)]
+use crate::state::about_docs::{FIRA_CODE_OFL, LICENSE, THIRD_PARTY_LICENSES};
 
 /// Desenha o conteúdo da aba (o título e o subtítulo da categoria já vieram de `settings`).
 ///
@@ -202,21 +145,6 @@ fn viewer(ui: &mut egui::Ui, index: usize) {
                 ui.monospace(*line);
             }
         });
-}
-
-/// As linhas do documento, quebradas **uma vez** e guardadas.
-///
-/// Quebrar 400 KB a cada quadro desperdiçaria o orçamento de 60 fps da janela à toa.
-fn lines_of(index: usize) -> &'static [&'static str] {
-    static CACHE: OnceLock<Vec<Vec<&'static str>>> = OnceLock::new();
-
-    let cache = CACHE.get_or_init(|| {
-        DOCUMENTS
-            .iter()
-            .map(|document| document.body.lines().collect())
-            .collect()
-    });
-    &cache[index]
 }
 
 #[cfg(test)]

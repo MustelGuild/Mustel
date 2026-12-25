@@ -28,20 +28,23 @@ runner_image=mustel-smoke-runner:local
 notls_image=docker.io/library/postgres:18.6@sha256:edb0c08dc33befd0262ab3b5cf1c4f3f8cfd8b09e88c05b45adee29d6761ddb6
 
 keep=0
+gui_backend=egui
 for arg in "$@"; do
     case "$arg" in
         --keep|-Keep) keep=1 ;;
+        --gpui|-Gpui) gui_backend=gpui ;;
         -h|--help)
             cat <<'EOF'
 Smoke em container do Mustel.
 
 Uso:
-  ./smoke/container-smoke.sh           # roda, mostra PASS/FAIL e limpa
+  ./smoke/container-smoke.sh           # roda (egui), mostra PASS/FAIL e limpa
+  ./smoke/container-smoke.sh --gpui    # roda com o backend GPUI (Vulkan/lavapipe)
   ./smoke/container-smoke.sh --keep    # preserva containers, rede e volume
 
 O script escolhe o runtime pelo ambiente: no Windows delega para o docker-smoke.ps1;
 no Linux usa podman direto (Bazzite/Fedora atomic) ou, na falta dele, docker compose.
-As capturas da GUI ficam em smoke/out/gui.
+As capturas da GUI ficam em smoke/out/gui (egui) ou smoke/out/gui-gpui (gpui).
 EOF
             exit 0
             ;;
@@ -51,13 +54,15 @@ done
 
 finish() {
     local code=$1 runtime=$2
+    local gui_dir="$out/gui"
+    [ "$gui_backend" = "gpui" ] && gui_dir="$out/gui-gpui"
     echo
     if [ "$code" -eq 0 ]; then
-        echo "SMOKE (container, $runtime) OK"
+        echo "SMOKE (container, $runtime, $gui_backend) OK"
     else
-        echo "SMOKE (container, $runtime) FALHOU: exit $code"
+        echo "SMOKE (container, $runtime, $gui_backend) FALHOU: exit $code"
     fi
-    echo "capturas: $out/gui"
+    echo "capturas: $gui_dir"
     exit "$code"
 }
 
@@ -74,7 +79,8 @@ case "$(uname -s 2>/dev/null || echo unknown)" in
 esac
 
 run_docker() {
-    echo "==> runtime: docker compose"
+    echo "==> runtime: docker compose (backend=$gui_backend)"
+    export MUSTEL_GUI_BACKEND="$gui_backend"
     docker compose -f "$compose" down -v --remove-orphans >/dev/null 2>&1 || true
 
     local code=0
@@ -156,7 +162,7 @@ run_podman() {
     wait_healthy "$pg" 90 || finish 1 podman
     wait_healthy "$pg_notls" 60 || finish 1 podman
 
-    echo "==> runner"
+    echo "==> runner (backend=$gui_backend)"
     local code=0
     podman run --rm --name "$runner" --network "$net" \
         ${selinux[@]+"${selinux[@]}"} \
@@ -166,6 +172,8 @@ run_podman() {
         -e CARGO_TARGET_DIR=/tmp/target \
         -e DISPLAY=:99 \
         -e LIBGL_ALWAYS_SOFTWARE=1 \
+        -e MUSTEL_GUI_BACKEND="$gui_backend" \
+        -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
         "$runner_image" || code=$?
 
     finish "$code" podman

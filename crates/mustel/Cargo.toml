@@ -14,7 +14,7 @@ description = "Mustel — CLI de automação (query, database, settings) e inter
 [[bin]]
 name = "mustel-gui"
 path = "src/bin/mustel-gui.rs"
-required-features = ["gui"]
+required-features = ["gui-any"]
 
 [lints]
 workspace = true
@@ -22,8 +22,8 @@ workspace = true
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 mustel-core = { path = "../mustel-core", version = "1.3.0" }
-# O frontend gráfico entra por feature: `--no-default-features` produz um CLI sem `egui`.
-mustel-gui = { path = "../mustel-gui", version = "1.3.0", optional = true }
+# O frontend gráfico entra por feature: `--no-default-features` produz um CLI sem `egui` nem `gpui`.
+mustel-gui = { path = "../mustel-gui", version = "1.3.0", optional = true, default-features = false }
 # O servidor MCP (`mustel mcp`) entra por feature para manter o CLI enxuto quando desligado.
 mustel-mcp = { path = "../mustel-mcp", version = "1.3.0", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
@@ -34,8 +34,12 @@ console = "0.16"
 
 [features]
 default = ["gui", "mcp"]
-# Liga `mustel gui` (eframe/egui). Desligada, o binário é só CLI.
-gui = ["dep:mustel-gui"]
+# Ativa a dependência `mustel-gui` (ligada por `gui` e/ou `gui-gpui`).
+gui-any = ["dep:mustel-gui"]
+# Liga `mustel gui` com `eframe`/`egui`. Desligada (com `gui-gpui` também desligada), o binário é só CLI.
+gui = ["gui-any", "mustel-gui/egui"]
+# Liga o backend alternativo GPUI (Zed) para convivência e benchmark (`MUSTEL_GUI_BACKEND=gpui`).
+gui-gpui = ["gui-any", "mustel-gui/gpui"]
 # Liga `mustel mcp` (servidor MCP stdio somente leitura).
 mcp = ["dep:mustel-mcp"]
 

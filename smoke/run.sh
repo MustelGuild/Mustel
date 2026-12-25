@@ -9,6 +9,15 @@ set -uo pipefail
 BIN=/tmp/target/debug/mustel
 CONFIG=/tmp/mustel-smoke-config
 OUT=/out
+GUI_BACKEND="${MUSTEL_GUI_BACKEND:-egui}"
+if [ "$GUI_BACKEND" = "gpui" ]; then
+    GUI_OUT="$OUT/gui-gpui"
+    SUMMARY_FILE="$OUT/summary-gpui.txt"
+    export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}"
+else
+    GUI_OUT="$OUT/gui"
+    SUMMARY_FILE="$OUT/summary.txt"
+fi
 PASSED=0
 FAILED=0
 
@@ -38,7 +47,7 @@ csv_lines() {
     tr -d '\r' <"$1"
 }
 
-mkdir -p "$OUT" "$OUT/gui"
+mkdir -p "$OUT" "$GUI_OUT"
 rm -rf "$CONFIG" "$OUT/single" "$OUT/all" "$OUT/plain" "$OUT/escaped" "$OUT/backup" "$OUT/restored"
 mkdir -p "$CONFIG"
 export MUSTEL_CONFIG_DIR="$CONFIG"
@@ -73,13 +82,18 @@ else
     cat /tmp/keyring.log
 fi
 
-echo "== compilando o binário (Linux, debug)"
-if cargo build -p mustel --features gui --locked >/tmp/build.log 2>&1; then
+echo "== compilando o binário (Linux, debug, backend=$GUI_BACKEND)"
+if [ "$GUI_BACKEND" = "gpui" ]; then
+    build_cmd=(cargo build -p mustel --no-default-features --features gui-gpui,mcp --locked)
+else
+    build_cmd=(cargo build -p mustel --features gui --locked)
+fi
+if "${build_cmd[@]}" >/tmp/build.log 2>&1; then
     pass "build do binário"
 else
     fail "build do binário"
     tail -40 /tmp/build.log
-    echo "PASSED=$PASSED FAILED=$FAILED" | tee "$OUT/summary.txt"
+    echo "PASSED=$PASSED FAILED=$FAILED" | tee "$SUMMARY_FILE"
     exit 1
 fi
 [ -x "$BIN" ] && pass "binário existe" || fail "binário existe"
@@ -302,8 +316,8 @@ else
 fi
 cp /tmp/mustel.jsonc.before-restore "$config_file"
 
-echo "== GUI headless (Xvfb)"
-mkdir -p /tmp/xdg "$OUT/gui"
+echo "== GUI headless (Xvfb, backend=$GUI_BACKEND)"
+mkdir -p /tmp/xdg "$GUI_OUT"
 chmod 700 /tmp/xdg
 export XDG_RUNTIME_DIR=/tmp/xdg
 export DISPLAY=:99
@@ -311,7 +325,7 @@ export LIBGL_ALWAYS_SOFTWARE=1
 Xvfb :99 -screen 0 1440x900x24 >/tmp/xvfb.log 2>&1 &
 XVFB_PID=$!
 sleep 2
-( cd /tmp && exec "$BIN" gui >/tmp/gui.log 2>&1 ) &
+( cd /tmp && MUSTEL_GUI_BACKEND="$GUI_BACKEND" exec "$BIN" gui >/tmp/gui.log 2>&1 ) &
 GUI_PID=$!
 
 # --- OCR: a captura é a única prova do que a janela desenhou ----------------------------------
@@ -331,18 +345,36 @@ ocr_image() {
     fi
     printf '%s\n' "$out"
 }
+ocr_image_inv() {
+    local img="$1" out="${1%.*}-inv.ocr.png"
+    convert "$img" -colorspace Gray -negate -auto-level -resize 200% "$out" 2>/dev/null
+    printf '%s\n' "$out"
+}
 ocr_text() { tesseract "$(ocr_image "$1")" stdout --psm 3 2>/dev/null; }
-# `word_at <png> <regex>` devolve "x y" do centro da primeira palavra que casa, na escala da tela.
+# `word_at <png> <regex> [max_x] [max_y]` devolve "x y" do centro da primeira palavra que casa.
+# Se não achar na imagem normal (ex.: botão primário branco sobre preto), tenta a imagem negada.
 word_at() {
-    tesseract "$(ocr_image "$1")" stdout --psm 3 -c tessedit_create_tsv=1 2>/dev/null |
-        awk -F'\t' -v pat="$2" -v scale="$OCR_SCALE" 'NR > 1 && $12 != "" && tolower($12) ~ tolower(pat) {
-            printf "%d %d\n", ($7 + $9 / 2) / scale, ($8 + $10 / 2) / scale; exit
-        }'
+    local img="$1" pat="$2" max_x="${3:-99999}" max_y="${4:-99999}" pos
+    pos=$(tesseract "$(ocr_image "$img")" stdout --psm 3 -c tessedit_create_tsv=1 2>/dev/null |
+        awk -F'\t' -v pat="$pat" -v scale="$OCR_SCALE" -v max_x="$max_x" -v max_y="$max_y" '
+            NR > 1 && $12 != "" && tolower($12) ~ tolower(pat) {
+                cx = ($7 + $9 / 2) / scale; cy = ($8 + $10 / 2) / scale;
+                if (cx <= max_x && cy <= max_y) { printf "%d %d\n", cx, cy; exit }
+            }')
+    if [ -z "$pos" ]; then
+        pos=$(tesseract "$(ocr_image_inv "$img")" stdout --psm 3 -c tessedit_create_tsv=1 2>/dev/null |
+            awk -F'\t' -v pat="$pat" -v scale="$OCR_SCALE" -v max_x="$max_x" -v max_y="$max_y" '
+                NR > 1 && $12 != "" && tolower($12) ~ tolower(pat) {
+                    cx = ($7 + $9 / 2) / scale; cy = ($8 + $10 / 2) / scale;
+                    if (cx <= max_x && cy <= max_y) { printf "%d %d\n", cx, cy; exit }
+                }')
+    fi
+    printf '%s\n' "$pos"
 }
 click_at() { xdotool mousemove --sync "$1" "$2" click 1 2>/dev/null; }
 click_word() {
-    local png="$1" pattern="$2" dx="${3:-0}" dy="${4:-0}" pos
-    pos=$(word_at "$png" "$pattern")
+    local png="$1" pattern="$2" dx="${3:-0}" dy="${4:-0}" max_x="${5:-99999}" max_y="${6:-99999}" pos
+    pos=$(word_at "$png" "$pattern" "$max_x" "$max_y")
     [ -n "$pos" ] || return 1
     click_at $((${pos% *} + dx)) $((${pos#* } + dy))
 }
@@ -382,20 +414,20 @@ if [ -n "$wid" ]; then
         fi
     else
         fail "GUI mostra a descoberta de bases"
-        cp /tmp/gui.png "$OUT/gui/00-sem-descoberta.png"
+        cp /tmp/gui.png "$GUI_OUT/00-sem-descoberta.png"
     fi
-    shot "$OUT/gui/01-query.png"
+    shot "$GUI_OUT/01-query.png"
 
-    # 2. Marca `mustel_001` na sidebar (a lista já abre nas primeiras bases) e confere o contador,
-    # que é o que habilita o `Run query`. O clique vai no quadrado do checkbox, à esquerda do nome.
-    if click_word "$OUT/gui/01-query.png" 'mustel.001' -18 0; then
+    # 2. Marca `mustel_001` na sidebar (x <= 340 evita o combo `Load autocomplete`) e confere
+    # o contador `1 marked` (evita falso-positivo com `0 marked` / `Only marked`).
+    if click_word "$GUI_OUT/01-query.png" 'mustel.001' 0 0 340 900; then
         sleep 1
         shot /tmp/gui.png
-        if ocr_text /tmp/gui.png | grep -qi 'marked'; then
+        if ocr_text /tmp/gui.png | grep -qi '1 marked'; then
             pass "marca mustel_001 na sidebar"
         else
             fail "marca mustel_001 na sidebar"
-            cp /tmp/gui.png "$OUT/gui/02-marcacao.png"
+            cp /tmp/gui.png "$GUI_OUT/02-marcacao.png"
             ocr_text /tmp/gui.png | head -6 | sed 's/^/      /'
         fi
     else
@@ -404,7 +436,7 @@ if [ -n "$wid" ]; then
 
     # 3. Digita a consulta no editor e clica em `Run query`.
     shot /tmp/gui.png
-    click_word /tmp/gui.png '^SQL$' 60 30 || fail "acha o editor SQL"
+    click_word /tmp/gui.png '^SQL$' 60 30 600 400 || fail "acha o editor SQL"
     sleep 1
     xdotool key --clearmodifiers ctrl+a 2>/dev/null
     # O resultado é `42`; o texto digitado (`6*7`) **não** contém 42 — o OCR não pode passar lendo o
@@ -412,12 +444,12 @@ if [ -n "$wid" ]; then
     xdotool type --delay 20 "select 6*7 as answer from items limit 1" 2>/dev/null
     sleep 1
     shot /tmp/gui.png
-    if click_word /tmp/gui.png '^Run$'; then
+    if click_word /tmp/gui.png '^Run$' || click_word /tmp/gui.png 'Read-only' -95 0; then
         if wait_for_text '42' 120; then
             pass "consulta roda pela janela e mostra o resultado"
         else
             fail "consulta roda pela janela e mostra o resultado"
-            cp /tmp/gui.png "$OUT/gui/03-sem-resultado.png"
+            cp /tmp/gui.png "$GUI_OUT/03-sem-resultado.png"
         fi
         gui_csv=$(find /tmp/results -name 'consolidated_*.csv' 2>/dev/null | head -1)
         if [ -n "$gui_csv" ] && csv_lines "$gui_csv" | grep -Fxq 'Smoke,mustel_001,42'; then
@@ -431,10 +463,10 @@ if [ -n "$wid" ]; then
 
     # 4. As abas trocam a tela e o conteúdo de cada uma é o esperado.
     shot /tmp/gui.png
-    if click_word /tmp/gui.png 'Connections'; then
+    if click_word /tmp/gui.png 'Connections' 0 0 1440 60; then
         sleep 2
-        shot "$OUT/gui/02-connections.png"
-        if ocr_text "$OUT/gui/02-connections.png" | grep -qi 'Add server'; then
+        shot "$GUI_OUT/02-connections.png"
+        if ocr_text "$GUI_OUT/02-connections.png" | grep -Eqi 'Add server|Pick a server in the list'; then
             pass "aba Connections mostra o cadastro de servidores"
         else
             fail "aba Connections mostra o cadastro de servidores"
@@ -444,10 +476,10 @@ if [ -n "$wid" ]; then
     fi
 
     shot /tmp/gui.png
-    if click_word /tmp/gui.png '^Settings$'; then
+    if click_word /tmp/gui.png '^Settings$' 0 0 1440 60; then
         sleep 2
-        shot "$OUT/gui/03-settings.png"
-        if ocr_text "$OUT/gui/03-settings.png" | grep -qi 'Appearance'; then
+        shot "$GUI_OUT/03-settings.png"
+        if ocr_text "$GUI_OUT/03-settings.png" | grep -qi 'Appearance'; then
             pass "aba Settings mostra a aparência"
         else
             fail "aba Settings mostra a aparência"
@@ -456,12 +488,12 @@ if [ -n "$wid" ]; then
         fail "acha a aba Settings"
     fi
 
-    # 5. Voltar para Query preserva a consulta e o resultado.
+    # 5. Voltar para Query (na barra superior, y <= 60) preserva a consulta e o resultado.
     shot /tmp/gui.png
-    if click_word /tmp/gui.png '^Query'; then
+    if click_word /tmp/gui.png 'query$' 0 0 1440 60; then
         sleep 2
-        shot "$OUT/gui/04-de-volta.png"
-        if ocr_text "$OUT/gui/04-de-volta.png" | grep -q '42'; then
+        shot "$GUI_OUT/04-de-volta.png"
+        if ocr_text "$GUI_OUT/04-de-volta.png" | grep -q '42'; then
             pass "voltar para Query preserva o resultado"
         else
             fail "voltar para Query preserva o resultado"
@@ -471,23 +503,31 @@ if [ -n "$wid" ]; then
     fi
 else
     fail "janela da GUI abriu"
-    cp /tmp/gui.log "$OUT/gui/gui.log" 2>/dev/null
+    cp /tmp/gui.log "$GUI_OUT/gui.log" 2>/dev/null
     tail -30 /tmp/gui.log
 fi
 
+if [ "$GUI_BACKEND" = "gpui" ] && [ -n "$wid" ]; then
+    xdotool key --clearmodifiers ctrl+q 2>/dev/null || true
+    for _ in $(seq 1 6); do
+        kill -0 "$GUI_PID" 2>/dev/null || break
+        sleep 0.5
+    done
+fi
 kill "$GUI_PID" 2>/dev/null
 wait "$GUI_PID" 2>/dev/null
 kill "$XVFB_PID" 2>/dev/null
 wait "$XVFB_PID" 2>/dev/null
 
 # Diagnóstico: o texto que o OCR leu da última captura da GUI.
-[ -f /tmp/gui-ocr.txt ] && cp /tmp/gui-ocr.txt "$OUT/gui/ultima-tela.txt" 2>/dev/null
+[ -f /tmp/gui-ocr.txt ] && cp /tmp/gui-ocr.txt "$GUI_OUT/ultima-tela.txt" 2>/dev/null
 
 echo ""
 echo "PASSED=$PASSED FAILED=$FAILED"
 {
     echo "PASSED=$PASSED FAILED=$FAILED"
+    echo "backend: $GUI_BACKEND"
     echo "binário: $("$BIN" --version 2>/dev/null)"
-} >"$OUT/summary.txt"
+} >"$SUMMARY_FILE"
 
 [ "$FAILED" -eq 0 ]

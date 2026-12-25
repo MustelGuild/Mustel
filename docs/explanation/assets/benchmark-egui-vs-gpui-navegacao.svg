@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="436" viewBox="0 0 920 436" role="img" aria-label="Troca de abas e tabela de 5.000 linhas — egui vs GPUI">
+  <title>Troca de abas e tabela de 5.000 linhas — egui vs GPUI</title>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12.5px; fill: #475569; }
+    .panel-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+    .group-label { font-size: 12.5px; font-weight: 600; fill: #0f172a; }
+    .bar-label { font-size: 11.5px; fill: #475569; }
+    .val-label { font-size: 11.5px; font-weight: 600; fill: #0f172a; }
+    .tick-label { font-size: 10.5px; fill: #475569; }
+    .legend-label { font-size: 11.5px; fill: #475569; }
+  <rect x="0.5" y="0.5" width="919" height="435" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  </style>
+  <rect x="0.5" y="0.5" width="919" height="99" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="28" y="36" class="title">Troca de abas e tabela de 5.000 linhas — egui vs GPUI</text>
+  <text x="28" y="56" class="subtitle">Menor é melhor · tempo até alteração de pixels no Xvfb (amostragem 20 ms)</text>
+  <rect x="28" y="72" width="12" height="12" rx="3" fill="#475569"/>
+  <text x="46" y="82" class="legend-label">egui (gui,mcp · OpenGL llvmpipe)</text>
+  <rect x="274" y="72" width="12" height="12" rx="3" fill="#0f766e"/>
+  <text x="292" y="82" class="legend-label">GPUI (gui-gpui,mcp · Vulkan lavapipe)</text>
+  <rect x="28" y="100" width="864" height="312" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="124" class="panel-title">A · Latência de resposta visual (ms)</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="393" text-anchor="middle" class="tick-label">0</text>
+  <line x1="352.0" y1="138" x2="352.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="352.0" y="393" text-anchor="middle" class="tick-label">6 ms</text>
+  <line x1="450.0" y1="138" x2="450.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.0" y="393" text-anchor="middle" class="tick-label">12 ms</text>
+  <line x1="548.0" y1="138" x2="548.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="548.0" y="393" text-anchor="middle" class="tick-label">18 ms</text>
+  <line x1="646.0" y1="138" x2="646.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="646.0" y="393" text-anchor="middle" class="tick-label">24 ms</text>
+  <line x1="744.0" y1="138" x2="744.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="744.0" y="393" text-anchor="middle" class="tick-label">30 ms</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="378" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="152" class="group-label">Troca de abas (Query / Connections / Settings, n = 15)</text>
+  <text x="244.0" y="171" text-anchor="end" class="bar-label">egui</text>
+  <rect x="254.0" y="158" width="326.2" height="18" rx="3" fill="#475569"/>
+  <text x="588.2" y="171" class="val-label">20 ms</text>
+  <rect x="630.2" y="158" width="78.0" height="18" rx="9" fill="#e2e8f0"/>
+  <text x="638.2" y="170.5" class="badge-text" fill="#334155">1,1× menor</text>
+  <text x="244.0" y="195" text-anchor="end" class="bar-label">GPUI</text>
+  <rect x="254.0" y="182" width="345.1" height="18" rx="3" fill="#0f766e"/>
+  <text x="607.1" y="195" class="val-label">21 ms</text>
+  <text x="44" y="230" class="group-label">Abertura de Activity (5.000 linhas)</text>
+  <text x="244.0" y="249" text-anchor="end" class="bar-label">egui</text>
+  <rect x="254.0" y="236" width="321.9" height="18" rx="3" fill="#475569"/>
+  <text x="583.9" y="249" class="val-label">20 ms</text>
+  <text x="244.0" y="273" text-anchor="end" class="bar-label">GPUI</text>
+  <rect x="254.0" y="260" width="341.9" height="18" rx="3" fill="#0f766e"/>
+  <text x="603.9" y="273" class="val-label">21 ms</text>
+  <text x="44" y="308" class="group-label">Rolagem em Activity (5.000 linhas, mediana n = 5)</text>
+  <text x="244.0" y="327" text-anchor="end" class="bar-label">egui</text>
+  <rect x="254.0" y="314" width="403.8" height="18" rx="3" fill="#475569"/>
+  <text x="665.8" y="327" class="val-label">25 ms</text>
+  <text x="244.0" y="351" text-anchor="end" class="bar-label">GPUI</text>
+  <rect x="254.0" y="338" width="340.9" height="18" rx="3" fill="#0f766e"/>
+  <text x="602.9" y="351" class="val-label">21 ms</text>
+</svg>

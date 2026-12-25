@@ -39,6 +39,7 @@ fn unreachable_server() -> ServerRun {
     }
 }
 
+#[cfg(feature = "egui")]
 #[test]
 fn a_real_core_job_reaches_the_window_and_asks_for_a_repaint() {
     let output = tempfile::tempdir().expect("tempdir");
@@ -93,6 +94,55 @@ fn a_real_core_job_reaches_the_window_and_asks_for_a_repaint() {
 }
 
 #[test]
+fn a_real_core_job_delivers_events_through_channel_sink() {
+    let output = tempfile::tempdir().expect("tempdir");
+    let request = QueryRunRequest {
+        servers: vec![unreachable_server()],
+        sql: Arc::from("SELECT 1"),
+        read_only: false,
+        output_directory: output.path().to_path_buf(),
+        max_parallelism: 1,
+        command_timeout: std::time::Duration::from_secs(30),
+        all: false,
+        exclude: std::collections::HashSet::new(),
+        escape_formulas: false,
+    };
+
+    let repaints = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&repaints);
+    let (sink, events) = ChannelSink::with_repaint(Box::new(move || {
+        counter.fetch_add(1, Ordering::SeqCst);
+    }));
+    let sink = Arc::new(sink);
+
+    let runtime = Runtime::new().expect("cria o runtime");
+    let (_token, handle) = runtime.spawn(move |token| async move {
+        let _ = query::run(&request, sink.as_ref(), &token).await;
+    });
+    runtime.block_on(handle).expect("o job termina sem pânico");
+
+    let received: Vec<GuiEvent> = events.try_iter().collect();
+    assert!(
+        received.iter().any(|event| matches!(
+            event,
+            GuiEvent::DatabaseFinished { status, .. }
+                if *status == mustel_core::events::Status::Error
+        )),
+        "o banco que não respondeu vira evento: {received:?}"
+    );
+    assert!(
+        received
+            .iter()
+            .any(|event| matches!(event, GuiEvent::Summary { .. })),
+        "e o resumo também: {received:?}"
+    );
+    assert!(
+        repaints.load(Ordering::SeqCst) > 0,
+        "cada evento acionou o callback de notificação"
+    );
+}
+
+#[test]
 fn a_cancelled_job_runs_no_database() {
     let output = tempfile::tempdir().expect("tempdir");
     let request = QueryRunRequest {
@@ -137,5 +187,55 @@ fn a_cancelled_job_runs_no_database() {
             }
         )),
         "o resumo sai zerado: {received:?}"
+    );
+}
+
+#[cfg(feature = "gpui")]
+#[test]
+fn gpui_async_channel_sink_delivers_real_core_job_events() {
+    use mustel_gui::ui_gpui::bridge::{AsyncChannelSink, BridgeMessage};
+
+    let output = tempfile::tempdir().expect("tempdir");
+    let request = QueryRunRequest {
+        servers: vec![unreachable_server()],
+        sql: Arc::from("SELECT 1"),
+        read_only: false,
+        output_directory: output.path().to_path_buf(),
+        max_parallelism: 1,
+        command_timeout: std::time::Duration::from_secs(30),
+        all: false,
+        exclude: std::collections::HashSet::new(),
+        escape_formulas: false,
+    };
+
+    let (tx, rx) = async_channel::unbounded();
+    let sink = Arc::new(AsyncChannelSink::new(tx));
+
+    let runtime = Runtime::new().expect("cria o runtime");
+    let (_token, handle) = runtime.spawn(move |token| async move {
+        let _ = query::run(&request, sink.as_ref(), &token).await;
+    });
+    runtime.block_on(handle).expect("o job termina sem pânico");
+
+    let mut received = Vec::new();
+    while let Ok(message) = rx.try_recv() {
+        if let BridgeMessage::Event(event) = message {
+            received.push(event);
+        }
+    }
+
+    assert!(
+        received.iter().any(|event| matches!(
+            event,
+            GuiEvent::DatabaseFinished { status, .. }
+                if *status == mustel_core::events::Status::Error
+        )),
+        "o banco que não respondeu vira evento no canal GPUI: {received:?}"
+    );
+    assert!(
+        received
+            .iter()
+            .any(|event| matches!(event, GuiEvent::Summary { .. })),
+        "e o resumo também chega pelo canal GPUI: {received:?}"
     );
 }

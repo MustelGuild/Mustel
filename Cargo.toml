@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "1.3.0"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.101"
 license = "AGPL-3.0-only"
 repository = "https://github.com/MustelGuild/Mustel"
 authors = ["liphvf"]

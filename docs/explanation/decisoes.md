@@ -184,6 +184,20 @@ não reintroduza `dbus`/`libdbus-sys` "por garantia" — eles não são usados p
 O que a decisão **não** muda: o cofre do Linux continua falando com o **Secret Service** por D-Bus,
 então uma sessão com GNOME Keyring/KWallet segue sendo necessária ([Credenciais](credenciais.md)).
 
+## Backend GPUI aditivo (`G1`–`G4`)
+
+Numeração própria, aberta em 2026-12-24, para registrar a convivência entre o backend clássico
+(`egui`) e o backend nativo alternativo (`gpui`, o mesmo motor gráfico do Zed).
+
+| ID | Tema | Decisão | Por quê |
+|---|---|---|---|
+| `G1` | Convivência aditiva | Feature `gui` (`egui`, padrão) e feature `gui-gpui` (`gpui`) coexistem de forma independente, compartilhando a camada pura `state/`. Com ambos compilados, `MUSTEL_GUI_BACKEND=gpui` seleciona o GPUI em runtime | Permite comparar tamanho, build, memória e fluidez lado a lado sem regredir o backend atual nem perder paridade funcional |
+| `G2` | Stack GPUI | `gpui 0.3` + `gpui-component 1.1` (com `tree-sitter-sql`), usando `gpui_platform_linux` e `gpui_platform_windows` diretas em vez de `gpui_platform` | `gpui_platform` puxa `gpui_platform_web`, que fixa `unicode-properties = "=0.1.3"` e conflita com `epaint 0.38` (`^0.1.5`). O `Editor` nativo com `tree-sitter-sql` entrega destaque de sintaxe e provedor LSP de autocomplete sobre o motor do núcleo |
+| `G3` | Arquitetura reativa | Ponte `async_channel` + `cx.spawn` → `cx.notify()` entre o `Runtime` `tokio` e a thread da janela, mantendo `mustel-core` livre de UI e `unsafe_code = "forbid"` no workspace | Elimina polling contínuo de 60 Hz, isola `smol` (executor do GPUI) de `tokio` (`tokio-postgres`) e preserva as garantias de segurança de memória |
+| `G4` | Toolchain e licenças | Rust `1.101` pinado em `rust-toolchain.toml`; `CC0-1.0` incluído em `deny.toml` e `about.toml` (para `notify` e `tiny-keccak`) | `gpui-macros` exige APIs presentes no Rust `1.101`; `CC0-1.0` é domínio público compatível com `AGPL-3.0-only` |
+
+Os resultados medidos entre os dois backends estão em [Benchmark: egui vs GPUI](benchmark-egui-vs-gpui.md).
+
 ## O que não veio para cá
 
 - **Execução e discussão** que produziram as decisões: viraram código; o registro vive no histórico do

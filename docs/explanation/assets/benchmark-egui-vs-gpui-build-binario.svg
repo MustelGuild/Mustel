@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="764" viewBox="0 0 920 764" role="img" aria-label="Build e tamanho do binário — egui vs GPUI">
+  <title>Build e tamanho do binário — egui vs GPUI</title>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12.5px; fill: #475569; }
+    .panel-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
+    .group-label { font-size: 12.5px; font-weight: 600; fill: #0f172a; }
+    .bar-label { font-size: 11.5px; fill: #475569; }
+    .val-label { font-size: 11.5px; font-weight: 600; fill: #0f172a; }
+    .tick-label { font-size: 10.5px; fill: #475569; }
+    .legend-label { font-size: 11.5px; fill: #475569; }
+  <rect x="0.5" y="0.5" width="919" height="763" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  </style>
+  <rect x="0.5" y="0.5" width="919" height="99" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="28" y="36" class="title">Build e tamanho do binário — egui vs GPUI</text>
+  <text x="28" y="56" class="subtitle">Menor é melhor · rustc 1.101.0 (4fe83d837 2026-12-22) · builds release isolados (--offline --locked)</text>
+  <rect x="28" y="72" width="12" height="12" rx="3" fill="#475569"/>
+  <text x="46" y="82" class="legend-label">egui (gui,mcp · OpenGL llvmpipe)</text>
+  <rect x="274" y="72" width="12" height="12" rx="3" fill="#0f766e"/>
+  <text x="292" y="82" class="legend-label">GPUI (gui-gpui,mcp · Vulkan lavapipe)</text>
+  <rect x="28" y="100" width="864" height="148" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="124" class="panel-title">A · Tempo de compilação release</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="229" text-anchor="middle" class="tick-label">0</text>
+  <line x1="352.0" y1="138" x2="352.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="352.0" y="229" text-anchor="middle" class="tick-label">24 s</text>
+  <line x1="450.0" y1="138" x2="450.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.0" y="229" text-anchor="middle" class="tick-label">48 s</text>
+  <line x1="548.0" y1="138" x2="548.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="548.0" y="229" text-anchor="middle" class="tick-label">72 s</text>
+  <line x1="646.0" y1="138" x2="646.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="646.0" y="229" text-anchor="middle" class="tick-label">96 s</text>
+  <line x1="744.0" y1="138" x2="744.0" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="744.0" y="229" text-anchor="middle" class="tick-label">120 s</text>
+  <line x1="254.0" y1="138" x2="254.0" y2="214" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="152" class="group-label">Build limpo (mustel + mustel-gui)</text>
+  <text x="244.0" y="171" text-anchor="end" class="bar-label">egui (gui,mcp)</text>
+  <rect x="254.0" y="158" width="243.6" height="18" rx="3" fill="#475569"/>
+  <text x="505.6" y="171" class="val-label">59,7 s</text>
+  <rect x="554.4" y="158" width="78.0" height="18" rx="9" fill="#e2e8f0"/>
+  <text x="562.4" y="170.5" class="badge-text" fill="#334155">1,8× menor</text>
+  <text x="244.0" y="195" text-anchor="end" class="bar-label">GPUI (gui-gpui,mcp)</text>
+  <rect x="254.0" y="182" width="430.9" height="18" rx="3" fill="#0f766e"/>
+  <text x="692.9" y="195" class="val-label">105,5 s</text>
+  <rect x="28" y="264" width="864" height="148" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="288" class="panel-title">B · Relink incremental (mediana, n = 3)</text>
+  <line x1="254.0" y1="302" x2="254.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="393" text-anchor="middle" class="tick-label">0</text>
+  <line x1="352.0" y1="302" x2="352.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="352.0" y="393" text-anchor="middle" class="tick-label">3,0 s</text>
+  <line x1="450.0" y1="302" x2="450.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.0" y="393" text-anchor="middle" class="tick-label">6,0 s</text>
+  <line x1="548.0" y1="302" x2="548.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="548.0" y="393" text-anchor="middle" class="tick-label">9,0 s</text>
+  <line x1="646.0" y1="302" x2="646.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="646.0" y="393" text-anchor="middle" class="tick-label">12,0 s</text>
+  <line x1="744.0" y1="302" x2="744.0" y2="378" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="744.0" y="393" text-anchor="middle" class="tick-label">15,0 s</text>
+  <line x1="254.0" y1="302" x2="254.0" y2="378" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="316" class="group-label">Alteração em mustel-gui/src/lib.rs</text>
+  <text x="244.0" y="335" text-anchor="end" class="bar-label">egui (gui,mcp)</text>
+  <rect x="254.0" y="322" width="445.4" height="18" rx="3" fill="#475569"/>
+  <text x="707.4" y="335" class="val-label">13,63 s</text>
+  <text x="244.0" y="359" text-anchor="end" class="bar-label">GPUI (gui-gpui,mcp)</text>
+  <rect x="254.0" y="346" width="374.9" height="18" rx="3" fill="#0f766e"/>
+  <text x="636.9" y="359" class="val-label">11,47 s</text>
+  <rect x="692.5" y="346" width="78.0" height="18" rx="9" fill="#ccfbf1"/>
+  <text x="700.5" y="358.5" class="badge-text" fill="#115e59">1,2× menor</text>
+  <rect x="28" y="428" width="864" height="312" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="44" y="452" class="panel-title">C · Tamanho dos binários release (MiB)</text>
+  <line x1="254.0" y1="466" x2="254.0" y2="706" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="254.0" y="721" text-anchor="middle" class="tick-label">0</text>
+  <line x1="352.0" y1="466" x2="352.0" y2="706" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="352.0" y="721" text-anchor="middle" class="tick-label">24 MiB</text>
+  <line x1="450.0" y1="466" x2="450.0" y2="706" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="450.0" y="721" text-anchor="middle" class="tick-label">48 MiB</text>
+  <line x1="548.0" y1="466" x2="548.0" y2="706" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="548.0" y="721" text-anchor="middle" class="tick-label">72 MiB</text>
+  <line x1="646.0" y1="466" x2="646.0" y2="706" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="646.0" y="721" text-anchor="middle" class="tick-label">96 MiB</text>
+  <line x1="744.0" y1="466" x2="744.0" y2="706" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="744.0" y="721" text-anchor="middle" class="tick-label">120 MiB</text>
+  <line x1="254.0" y1="466" x2="254.0" y2="706" stroke="#94a3b8" stroke-width="1"/>
+  <text x="44" y="480" class="group-label">mustel (padrão)</text>
+  <text x="244.0" y="499" text-anchor="end" class="bar-label">egui</text>
+  <rect x="254.0" y="486" width="201.7" height="18" rx="3" fill="#475569"/>
+  <text x="463.7" y="499" class="val-label">49,40 MiB</text>
+  <rect x="532.9" y="486" width="78.0" height="18" rx="9" fill="#e2e8f0"/>
+  <text x="540.9" y="498.5" class="badge-text" fill="#334155">2,2× menor</text>
+  <text x="244.0" y="523" text-anchor="end" class="bar-label">GPUI</text>
+  <rect x="254.0" y="510" width="434.3" height="18" rx="3" fill="#0f766e"/>
+  <text x="696.3" y="523" class="val-label">106,36 MiB</text>
+  <text x="44" y="558" class="group-label">mustel (strip --strip-all)</text>
+  <text x="244.0" y="577" text-anchor="end" class="bar-label">egui</text>
+  <rect x="254.0" y="564" width="150.0" height="18" rx="3" fill="#475569"/>
+  <text x="412.0" y="577" class="val-label">36,73 MiB</text>
+  <rect x="481.2" y="564" width="78.0" height="18" rx="9" fill="#e2e8f0"/>
+  <text x="489.2" y="576.5" class="badge-text" fill="#334155">2,2× menor</text>
+  <text x="244.0" y="601" text-anchor="end" class="bar-label">GPUI</text>
+  <rect x="254.0" y="588" width="334.3" height="18" rx="3" fill="#0f766e"/>
+  <text x="596.3" y="601" class="val-label">81,87 MiB</text>
+  <text x="44" y="636" class="group-label">mustel-gui (strip --strip-all)</text>
+  <text x="244.0" y="655" text-anchor="end" class="bar-label">egui</text>
+  <rect x="254.0" y="642" width="125.6" height="18" rx="3" fill="#475569"/>
+  <text x="387.6" y="655" class="val-label">30,76 MiB</text>
+  <text x="244.0" y="679" text-anchor="end" class="bar-label">GPUI</text>
+  <rect x="254.0" y="666" width="309.6" height="18" rx="3" fill="#0f766e"/>
+  <text x="571.6" y="679" class="val-label">75,83 MiB</text>
+</svg>

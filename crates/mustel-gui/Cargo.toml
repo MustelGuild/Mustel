@@ -19,7 +19,7 @@ mustel-core = { path = "../mustel-core", version = "1.3.0" }
 # `clipboard` **não** é opcional na prática: sem ele o `egui-winit` não liga a área de transferência
 # e Ctrl+V/Ctrl+C (e o `copy_text` do botão "Copy path") ficam inertes. `system_fonts` e os backends
 # `x11`/`wayland` vêm junto para o binário não ficar pior que o padrão do eframe no Linux.
-eframe = { version = "0.38", default-features = false, features = [
+eframe = { version = "0.38", default-features = false, optional = true, features = [
     "glow",
     "default_fonts",
     "clipboard",
@@ -31,18 +31,50 @@ eframe = { version = "0.38", default-features = false, features = [
     # About (repositório, suporte, release) não abrem nada.
     "links",
 ] }
-egui = "0.38"
+egui = { version = "0.38", optional = true }
 # `fontique` já vem compilada como dependência do `egui_system_font_provider` (feature `system_fonts`
 # do eframe). Declarada aqui direto para **enumerar** as famílias instaladas e carregar os bytes da
 # que o usuário escolher na aba Settings — sem custo novo de compilação, mesma versão do `Cargo.lock`.
 # A 0.14 já existe, mas o eframe 0.38 ainda usa a 0.13: subir só esta crate compilaria as duas.
-fontique = "0.13"
+fontique = { version = "0.13", optional = true }
 # `TableBuilder`: tabela com cabeçalho fixo, colunas redimensionáveis e linhas virtualizadas — o
 # `ScrollArea::show_rows` sozinho punha a barra de rolagem no meio da tela, na largura do conteúdo.
-egui_extras = "0.38"
+egui_extras = { version = "0.38", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
 thiserror = "2"
-iconflow = { version = "2.1", default-features = false, features = ["pack-heroicons"] }
+iconflow = { version = "2.1", default-features = false, features = ["pack-heroicons"], optional = true }
+# Backend alternativo GPUI (Zed) para convivência e benchmark (`D8`, `D9`, `D11`).
+# Usamos crates de plataforma específicas (`linux` / `windows`) em vez do guarda-chuva
+# `gpui_platform` porque este puxa `gpui_platform_web`, que pina `unicode-properties = "=0.1.3"`
+# e conflita com `epaint 0.38` (`^0.1.5`).
+gpui = { version = "0.3", optional = true }
+gpui-component = { version = "1.1", optional = true, features = ["tree-sitter-sql"] }
+gpui-kit-assets = { version = "1.1", optional = true }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+async-channel = { version = "2", optional = true }
+lsp-types = { version = "0.97", optional = true }
+anyhow = { version = "1", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform_linux = { version = "0.3", optional = true, features = ["wayland", "x11"] }
+
+[target.'cfg(windows)'.dependencies]
+gpui_platform_windows = { version = "0.3", optional = true }
+
+[features]
+default = ["egui"]
+egui = ["dep:eframe", "dep:egui", "dep:egui_extras", "dep:fontique", "dep:iconflow"]
+gpui = [
+    "dep:gpui",
+    "dep:gpui_platform_linux",
+    "dep:gpui_platform_windows",
+    "dep:gpui-component",
+    "dep:gpui-kit-assets",
+    "dep:image",
+    "dep:async-channel",
+    "dep:lsp-types",
+    "dep:anyhow",
+]
 
 [dev-dependencies]
 tempfile = "3"

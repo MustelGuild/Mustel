@@ -2,7 +2,7 @@
 //!
 //! [`CoreEvent`] empresta os textos (`&'a str`) porque é emitido no meio do trabalho, sem alocar. A
 //! janela não pode guardar empréstimos — ela desenha depois, em outro momento —, então o
-//! [`ChannelSink`] **copia** para [`GuiEvent`] e avisa o `egui` de que há desenho novo.
+//! [`ChannelSink`] **copia** para [`GuiEvent`] e avisa a janela de que há desenho novo.
 //!
 //! O `match` de [`GuiEvent::from_core`] é **exaustivo de propósito**: um evento novo no núcleo quebra
 //! a compilação aqui, e não passa despercebido pela GUI.
@@ -173,7 +173,7 @@ impl GuiEvent {
 /// canal é o único ponto de contato com a UI: manda o evento e pede um repaint. Nada aqui bloqueia.
 pub struct ChannelSink {
     sender: Sender<GuiEvent>,
-    /// Avisa o `egui` de que há evento novo para desenhar.
+    /// Avisa a interface de que há evento novo para desenhar.
     repaint: Box<dyn Fn() + Send + Sync>,
 }
 

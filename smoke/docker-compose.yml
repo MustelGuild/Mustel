@@ -47,6 +47,8 @@ services:
       CARGO_TARGET_DIR: /tmp/target
       DISPLAY: ":99"
       LIBGL_ALWAYS_SOFTWARE: "1"
+      MUSTEL_GUI_BACKEND: "${MUSTEL_GUI_BACKEND:-egui}"
+      VK_ICD_FILENAMES: "/usr/share/vulkan/icd.d/lvp_icd.json"
     volumes:
       - ..:/src:ro
       - ./out:/out

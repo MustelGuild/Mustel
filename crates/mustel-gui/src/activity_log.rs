@@ -15,11 +15,11 @@ use mustel_core::config::model::AiProfile;
 use crate::request::JobResult;
 
 /// Quantos dias a janela carrega e retém.
-pub(crate) const DAYS: u32 = 30;
+pub const DAYS: u32 = 30;
 
 /// O log da janela: store em disco + entradas em memória.
 #[derive(Debug, Default)]
-pub(crate) struct Log {
+pub struct Log {
     /// `None` quando o SO não expõe pasta de estado (ou em testes).
     store: Option<Store>,
     /// As entradas dos últimos 30 dias, em ordem cronológica.
@@ -30,7 +30,7 @@ pub(crate) struct Log {
 
 impl Log {
     /// Abre o log padrão, carrega a janela e poda o que passou dos 30 dias.
-    pub(crate) fn open() -> Self {
+    pub fn open() -> Self {
         let mut log = Self {
             store: log_dir().map(Store::new),
             entries: Vec::new(),
@@ -41,8 +41,7 @@ impl Log {
     }
 
     /// Log sem disco, para testes de UI.
-    #[cfg(test)]
-    pub(crate) fn in_memory(entries: Vec<Entry>) -> Self {
+    pub fn in_memory(entries: Vec<Entry>) -> Self {
         Self {
             store: None,
             entries,
@@ -51,7 +50,7 @@ impl Log {
     }
 
     /// Relê a janela do disco (pega execuções feitas pelo CLI com a janela aberta).
-    pub(crate) fn reload(&mut self) {
+    pub fn reload(&mut self) {
         let Some(store) = &self.store else {
             self.error = Some("The activity log is not available on this system.".to_string());
             return;
@@ -71,7 +70,7 @@ impl Log {
     }
 
     /// Registra uma entrada: primeiro no disco, depois na memória.
-    pub(crate) fn record(&mut self, entry: Entry) {
+    pub fn record(&mut self, entry: Entry) {
         if let Some(store) = &self.store
             && let Err(error) = store.append(&entry)
         {
@@ -81,12 +80,12 @@ impl Log {
     }
 
     /// As entradas carregadas, em ordem cronológica.
-    pub(crate) fn entries(&self) -> &[Entry] {
+    pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
 
     /// O último problema de disco, se houver.
-    pub(crate) fn error(&self) -> Option<&str> {
+    pub fn error(&self) -> Option<&str> {
         self.error.as_deref()
     }
 }
@@ -95,7 +94,7 @@ impl Log {
 ///
 /// `profiles` resolve o `id` do perfil para o nome mostrado; `duration_ms` vem do job que estava
 /// em andamento (a descoberta de bases roda fora da fila única e não tem duração).
-pub(crate) fn entry_for(
+pub fn entry_for(
     result: &JobResult,
     profiles: &[AiProfile],
     duration_ms: Option<u64>,
@@ -324,7 +323,7 @@ pub(crate) fn entry_for(
 ///
 /// Fora do estado canônico, devolve um fallback **privado** (home ou temporário `0700`); `None` só
 /// quando nem isso existe — a tela então avisa que não há pasta segura para salvar.
-pub(crate) fn reports_dir_or_fallback() -> Option<PathBuf> {
+pub fn reports_dir_or_fallback() -> Option<PathBuf> {
     mustel_core::activity::reports_dir_or_private_fallback()
 }
 

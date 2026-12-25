@@ -1,7 +1,7 @@
 //! Execução dos pedidos da tela, **sem** tokio, canal ou janela (T42/T43).
 //!
 //! É a costura testável: cada função aqui recebe o [`ConfigStore`] (e o pedido já resolvido) e
-//! devolve o [`JobResult`] que a tela espera. O [`App`](crate::app::App) só a chama dentro do runtime
+//! devolve o [`JobResult`] que a tela espera. O `App` só a chama dentro do runtime
 //! de background e manda o resultado pelo canal; assim o fluxo (cadastrar, editar, remover, senha)
 //! pode ser exercitado num teste, com o cadastro num diretório temporário — sem mexer em variável de
 //! ambiente do processo, que é global e quebraria os testes que rodam em paralelo.

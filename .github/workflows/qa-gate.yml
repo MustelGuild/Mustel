@@ -30,7 +30,7 @@ jobs:
           # não o branch que estava selecionado na hora do clique.
           ref: ${{ inputs.ref || github.ref }}
       - name: instalar Rust
-        uses: dtolnay/rust-toolchain@18f0487477426dce244608110aa2660c2893deb7 # 1.98.1
+        uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
         with:
           components: rustfmt, clippy
       - name: cache do cargo
@@ -57,7 +57,7 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
       - name: instalar Rust
-        uses: dtolnay/rust-toolchain@18f0487477426dce244608110aa2660c2893deb7 # 1.98.1
+        uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
       - name: auditoria RustSec
         uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
         with:

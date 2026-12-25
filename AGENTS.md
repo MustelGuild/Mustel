@@ -32,7 +32,7 @@ em 2026-10-22; o comportamento dele sobrevive como contrato em `fixtures/baselin
 
 ## Stack
 
-- Rust 1.98 (pinado em `rust-toolchain.toml`), edition 2024, resolver 3
+- Rust 1.101 (pinado em `rust-toolchain.toml`), edition 2024, resolver 3
 - CLI: `clap` (derive) · prompts `inquire` · tabelas `tabled` · progresso `indicatif` · estilo `console` + `owo-colors`
 - Async: `tokio` (+ `tokio-util` para `CancellationToken`) — **somente para I/O**
 - Postgres: `tokio-postgres`, com `with-serde_json-1` · dados exportados com `csv`

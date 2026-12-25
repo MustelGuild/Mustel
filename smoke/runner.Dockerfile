@@ -1,4 +1,4 @@
-# Runner Linux do smoke: toolchain Rust 1.98.1 + Xvfb + xdotool + ImageMagick + tesseract (OCR do
+# Runner Linux do smoke: toolchain Rust 1.101.0 + Xvfb + xdotool + ImageMagick + tesseract (OCR do
 # que a janela desenhou) + cliente PostgreSQL 18.
 #
 # O fonte do repositório é montado em /src (somente leitura) na execução; nada do workspace é copiado
@@ -25,7 +25,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-        | sh -s -- -y --default-toolchain 1.98.1 --profile minimal
+        | sh -s -- -y --default-toolchain 1.101.0 --profile minimal
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 WORKDIR /src

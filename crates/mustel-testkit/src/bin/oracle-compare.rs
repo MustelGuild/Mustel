@@ -71,7 +71,7 @@ fn main() -> Result<()> {
                 .unwrap_or("comando ainda não migrado (stub)")
                 .to_string();
             comparisons.push(CaseComparison {
-                slug: capture.slug.clone(),
+                slug: capture.slug,
                 checks: vec![Check {
                     name: "comportamento".to_string(),
                     level: Level::Skipped,
